@@ -1,63 +1,66 @@
 # AOT Freedom Emulator
 
-A new Android application and native-engine project focused on one PS Vita title: **Attack on Titan / A.O.T. Wings of Freedom**. The implementation is independently developed in Kotlin, Java, and C++20; this repository does not bundle Vita3K source code.
+An independently developed Android project focused on **Attack on Titan / A.O.T. Wings of Freedom for PS Vita**, built with Kotlin, Java, and C++20. This repository does not bundle Vita3K source code.
 
-> **Current state: Stage 3E — event-driven thermal monitoring.** The project has a limited A32 interpreter foundation, adaptive device profile selector, optional kernel-reported CPU capacity diagnostics, and foreground thermal exposure monitoring. It does not yet boot or emulate the game.
+> **Current state: Stage 4A — Testable game-library workflow.** The application can remember one user-selected extracted game folder, re-inspect its metadata on launch, and share diagnostic results. It is not yet capable of booting or playing the game.
 
-## Implemented
+## What you can try now
 
-- Android landscape application and Java JNI bridge.
-- C++20 native engine and Android/host CMake integration.
-- Bounded PSF/PARAM.SFO metadata inspection and AOT regional Title ID allowlist.
-- Android Storage Access Framework selection of an extracted game folder.
-- Host CPU ABI/HWCAP profiling for Android ARM64 devices.
-- Initial ARMv7-A A32 interpreter: register state, CPSR N/Z/C/V, condition evaluation, data-processing subset, immediate shifts, and B/BL.
-- Adaptive performance profile selector for Automatic, Compatibility, Balanced, Performance, and Battery Saver.
-- Runtime signals: process architecture, online logical CPUs, total/available RAM, Android low-memory and low-RAM flags, power-save state, and thermal status where Android exposes it.
-- Best-effort CPU topology probing using the online CPU list, per-core cpu_capacity, and optional topology/cluster_id attributes.
-- Topology-aware advisory CPU-intensive worker ceiling when complete per-core capacity data is available.
-- Foreground event-driven thermal-status monitoring on Android API 29+, plus Battery Saver change notifications.
-- Native foreground thermal-exposure tracking for MODERATE-or-worse and SEVERE-or-worse status durations.
-- Sustained Performance Mode capability reporting without automatically enabling the mode.
-- Native tests for the game loader, host CPU profile, A32 interpreter, performance profile selection, CPU topology, and thermal-session accounting.
+- Select the extracted PS Vita game folder once through the Android system file picker.
+- The app saves its Storage Access Framework read permission and the folder URI.
+- When the app opens again, it restores the saved folder and repeats the metadata/header inspection.
+- Press **RECHECK** to run the inspection manually.
+- Press **REMOVE** to forget the saved selection and release the read permission. This does not delete or alter game files.
+- Press **SHARE TEST REPORT** to share the inspection result, app version, device/Android version, and current performance profile. The report does not include the saved folder URI.
+- Select a different folder through **ADD / CHANGE GAME FOLDER**.
 
-## Device profile presets
+See [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) for a test procedure and failure cases. The GitHub Actions workflow builds a debug APK after pushes to main and publishes the aot-freedom-debug-apk artifact when the build and native tests pass.
 
-| Preset | Planned render scale | Planned texture cache | Advisory background jobs | CPU-intensive worker ceiling before topology cap | Planned frame target |
-|---|---:|---:|---:|---:|---:|
-| Compatibility | 50% | 64 MiB | 1 | 1 | 30 FPS |
-| Balanced | 75% | 128 MiB | 2 | 2 | 30 FPS |
-| Performance | 100% | 192 MiB | 3 | 3 | 30 FPS |
-| Battery Saver | 50% | 64 MiB | 1 | 1 | 20 FPS |
+## Game folder structure
 
-The profile refreshes after foreground start, thermal-status changes, Battery Saver changes, or manual Apply. Complete heterogeneous CPU capacity data may lower the proposed CPU-intensive worker ceiling. Missing or partial topology data preserves the existing fallback.
+Select the extracted application root containing:
 
-**These values are a configuration preview only.** There is no Vita renderer, frame pacer, texture cache, or parallel worker pool connected yet. The current interpreter still does not execute the game.
+    <game-root>/
+    ├── eboot.bin
+    └── sce_sys/
+        └── param.sfo
 
-## Thermal monitoring
+The inspector reads PARAM.SFO (up to 1 MiB) and at most the first 32 bytes of eboot.bin. It validates the SFO structure, an A.O.T. Title ID allowlist, and a limited Vita SELF / ARM ELF32 header prefix. These checks do not authenticate signatures, decrypt retail executables, load modules, or execute game code.
 
-Android API 29+ thermal callbacks and the Battery Saver broadcast update the profile while the dashboard is foregrounded. The native monitor records the duration of Android-reported moderate/severe thermal states during that foreground session.
+Direct VPK/ZIP import and retail PKG decryption are not implemented. Extract a VPK first, then select the extracted game folder.
 
-This is framework status exposure only, not degrees Celsius, CPU/GPU clock speed, utilization, frame time, FPS, or benchmark throughput. Sustained Performance Mode support is reported, but the app does not request that mode until a real rendering workload can be measured safely.
+## Existing diagnostic systems
+
+- Host CPU ABI/HWCAP profiling.
+- Best-effort CPU topology detection from kernel sysfs attributes.
+- Adaptive Compatibility, Balanced, Performance, Automatic, and Battery Saver profile preview.
+- Event-driven Android thermal-status and Battery Saver monitoring.
+- Foreground thermal-exposure duration reporting.
+- Sustained Performance Mode capability reporting without automatically enabling it.
+- Initial ARMv7-A A32 interpreter subset and synthetic native tests.
+
+**Performance presets are previews only.** No Vita renderer, frame pacer, texture cache, or guest worker pool is connected. The A32 interpreter does not yet boot the game.
 
 ## Hardware target
 
-The host target includes Android ARM64 devices across the requested MediaTek Helio G88 through G100 range. The selector uses runtime system signals instead of hard-coded SoC marketing names. CPU topology is reported only when the device kernel exposes the required sysfs attributes. The project does not claim to distinguish every Mali model or measure sustained CPU/GPU throughput.
-
-The Vita ARMv7-A CPU is the **guest** being emulated. The Android ARM64 CPU is the **host** that executes the emulator.
+The requested target range is Android ARM64 devices with MediaTek Helio G88 through G100. The app reads runtime system information rather than guessing a chipset model from logical CPU count. Kernel topology attributes may be unavailable on some firmware versions.
 
 ## Not implemented yet
 
-- Thumb-2, guest load/store, memory translation/MMU, CPU modes, SPSR, exceptions, and interrupts.
-- VFP/NEON guest instruction execution, complete ARMv7-A coverage, or ARM64 JIT.
-- CPU affinity scheduling, sustained performance benchmarking, and live frame-time measurement.
-- Applying resolution, texture-cache, frame-pacing, or concurrency recommendations to a real Vita renderer/runtime.
+- Complete ARMv7-A / Thumb-2 execution, guest memory, MMU, CPU modes, exceptions, and interrupts.
 - Vita kernel, sysmodules, NID resolution, executable authentication/decryption/loading, or game boot.
-- Vita GPU/Mali graphics translation, audio, or input emulation.
-- Verified Android APK build and physical-device execution.
+- Vita GPU/Mali graphics translation, audio, input emulation, and save-state support.
+- Real renderer settings, worker scheduling, sustained game benchmarks, and verified FPS.
+- Direct VPK archive extraction and retail PKG support.
+- Verified Android APK build and physical-device execution for this revision.
 
-## Game folder inspection
+The native interpreter foundation is intentionally preserved while the app's real-world import, validation, and diagnostic workflow becomes testable.
 
-The inspector reads only sce_sys/param.sfo and the first 32 bytes of eboot.bin. It does not copy or modify the selected game directory. To inspect a VPK, extract it with a file manager and select the extracted application directory containing eboot.bin and sce_sys/param.sfo.
+## Development and verification
 
-See docs/ARCHITECTURE.md, docs/CPU_INTERPRETER.md, docs/HOST_CPU_PROFILING.md, docs/DEVICE_PERFORMANCE_PROFILES.md, docs/THERMAL_MONITORING.md, and docs/ROADMAP.md.
+See:
+- [docs/BUILD.md](docs/BUILD.md)
+- [docs/GAME_FORMATS.md](docs/GAME_FORMATS.md)
+- [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [docs/ROADMAP.md](docs/ROADMAP.md)

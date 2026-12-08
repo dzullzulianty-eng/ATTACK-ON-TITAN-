@@ -88,9 +88,23 @@
 - [ ] Verify Android listener and broadcast lifecycle on physical Helio G88, G95/G96, and G99/G100 devices
 - [ ] Measure actual game frame times and sustained performance after a renderer and workload exist
 
+## Stage 4A — Testable game-library workflow
+
+- [x] Persist the user-selected extracted game folder URI after Android grants persistable read access
+- [x] Restore and re-inspect the saved folder when the Activity returns to the foreground
+- [x] Detect missing persisted permission and ask the user to select the folder again
+- [x] Display the selected folder name and native inspection result
+- [x] Add a manual recheck action
+- [x] Add a remove action that releases the saved read grant but never deletes game files
+- [x] Keep a selected folder even when its metadata/header check fails so the failure can be reproduced
+- [x] Share a diagnostic text report with app version, device/Android version, inspection output, and performance profile; do not include the saved URI
+- [ ] Verify folder persistence, recheck, remove, and report sharing on physical Android 8–15 devices
+- [ ] Verify behavior with local and removable-storage Documents providers
+- [ ] Add direct VPK archive import and extraction in a later, separate milestone
+
 ## Later stages
 
-4. Vita memory map, MMU, threads, synchronization, and kernel services.
+4B. Vita memory map, MMU, threads, synchronization, and kernel services.
 5. Module loading, NID resolution, and game-facing system APIs.
 6. Vita GPU command processing and Android Mali renderer integration.
 7. Audio and input paths.

@@ -27,8 +27,14 @@ import java.io.IOException
 
 class MainActivity : Activity() {
     private lateinit var inspectionResultView: TextView
+    private lateinit var gameFolderStatusView: TextView
+    private lateinit var recheckSavedGameButton: Button
+    private lateinit var removeSavedGameButton: Button
+    private lateinit var shareInspectionButton: Button
     private lateinit var performancePresetSpinner: Spinner
     private lateinit var performanceProfileView: TextView
+    private var savedGameTreeUri: Uri? = null
+    private var lastGameInspectionReport: String = ""
     private var thermalStatusMonitor: Api29ThermalMonitor? = null
     private var powerSaveReceiverRegistered = false
     private var foregroundMonitoring = false
@@ -76,6 +82,7 @@ class MainActivity : Activity() {
         registerPowerSaveModeReceiver()
         registerThermalStatusListener()
         refreshPerformanceProfileFromPreferences()
+        restoreSavedGameFolder()
     }
 
     override fun onStop() {
@@ -303,41 +310,93 @@ class MainActivity : Activity() {
         ).apply { setPadding(0, dp(8), 0, 0) })
         page.addView(performancePanel, matchWidth().apply { topMargin = dp(10) })
 
-        val details = panel().apply {
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+        val gameLibraryPanel = panel().apply {
+            setPadding(dp(18), dp(16), dp(18), dp(16))
         }
-        details.addView(label("STAGE 2 — GAME FILE INSPECTOR", 11f, Color.rgb(115, 205, 239), true))
-        details.addView(label("Select the extracted PS Vita game folder. It must contain eboot.bin and sce_sys/param.sfo.", 14f, Color.WHITE, false).apply {
-            setPadding(0, dp(7), 0, 0)
-        })
-        details.addView(label("VPK/PKG archive extraction and game execution are not implemented yet.", 12f, Color.rgb(255, 203, 119), false).apply {
-            setPadding(0, dp(7), 0, 0)
-        })
-        val detailsParams = matchWidth().apply { topMargin = dp(12) }
-        page.addView(details, detailsParams)
+        gameLibraryPanel.addView(label(
+            "GAME LIBRARY — TESTABLE FOLDER",
+            11f,
+            Color.rgb(115, 205, 239),
+            true
+        ))
+        gameLibraryPanel.addView(label(
+            "Pilih folder game yang sudah diekstrak. Aplikasi akan mengingat aksesnya dan memeriksa ulang saat dibuka.",
+            13f,
+            Color.WHITE,
+            false
+        ).apply { setPadding(0, dp(7), 0, dp(7)) })
 
-        val inspectButton = Button(this).apply {
-            text = "SELECT EXTRACTED GAME FOLDER"
+        gameFolderStatusView = label(
+            "Belum ada folder game yang disimpan.",
+            12.5f,
+            Color.rgb(190, 205, 221),
+            false
+        ).apply { setPadding(0, dp(4), 0, dp(8)) }
+        gameLibraryPanel.addView(gameFolderStatusView, matchWidth())
+
+        val selectGameFolderButton = Button(this).apply {
+            text = "ADD / CHANGE GAME FOLDER"
             isAllCaps = false
             setOnClickListener { openGameFolderPicker() }
         }
-        val buttonParams = matchWidth().apply { topMargin = dp(14) }
-        page.addView(inspectButton, buttonParams)
+        gameLibraryPanel.addView(selectGameFolderButton, matchWidth())
+
+        val gameActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        recheckSavedGameButton = Button(this).apply {
+            text = "RECHECK"
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener {
+                val uri = savedGameTreeUri
+                if (uri != null) inspectSelectedFolder(uri)
+            }
+        }
+        gameActions.addView(recheckSavedGameButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+
+        removeSavedGameButton = Button(this).apply {
+            text = "REMOVE"
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { removeSavedGameFolder() }
+        }
+        gameActions.addView(
+            removeSavedGameButton,
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(8) }
+        )
+        gameLibraryPanel.addView(gameActions, matchWidth())
 
         inspectionResultView = label(
             "No game folder inspected yet.",
             13f,
             Color.rgb(190, 205, 221),
             false
-        ).apply {
-            setPadding(dp(4), dp(12), dp(4), dp(12))
-        }
-        page.addView(inspectionResultView, matchWidth())
+        ).apply { setPadding(0, dp(10), 0, dp(6)) }
+        gameLibraryPanel.addView(inspectionResultView, matchWidth())
 
-        page.addView(label("File inspection only — no PS Vita code is executed.", 11f, Color.rgb(120, 139, 160), false).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-        })
+        shareInspectionButton = Button(this).apply {
+            text = "SHARE TEST REPORT"
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { shareDiagnosticReport() }
+        }
+        gameLibraryPanel.addView(shareInspectionButton, matchWidth())
+        gameLibraryPanel.addView(label(
+            "Folder checking only: eboot.bin and sce_sys/param.sfo are inspected. No game code is executed yet. VPK/PKG import is not available.",
+            11f,
+            Color.rgb(255, 203, 119),
+            false
+        ).apply { setPadding(0, dp(8), 0, 0) })
+        page.addView(gameLibraryPanel, matchWidth().apply { topMargin = dp(12) })
+
+        page.addView(label(
+            "Android may block selecting certain storage roots. Choose the actual extracted game folder containing eboot.bin and sce_sys/param.sfo.",
+            10.5f,
+            Color.rgb(120, 139, 160),
+            false
+        ).apply { setPadding(dp(4), dp(8), dp(4), dp(4)) })
 
         return scroll
     }
@@ -388,6 +447,9 @@ class MainActivity : Activity() {
     private fun openGameFolderPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            savedGameTreeUri?.let { savedUri ->
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, savedUri)
+            }
         }
         startActivityForResult(intent, REQUEST_GAME_FOLDER)
     }
@@ -399,13 +461,82 @@ class MainActivity : Activity() {
 
         val resultIntent = data ?: return
         val treeUri = resultIntent.data ?: return
-        val readPermission = resultIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-        runCatching { contentResolver.takePersistableUriPermission(treeUri, readPermission) }
+        val readFlags = resultIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (readFlags == 0) {
+            gameFolderStatusView.text = "Folder tidak disimpan: Android tidak memberikan izin baca."
+            Toast.makeText(this, "Izin baca folder tidak tersedia.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        try {
+            contentResolver.takePersistableUriPermission(treeUri, readFlags)
+        } catch (error: Exception) {
+            val reason = error.message ?: error.javaClass.simpleName
+            gameFolderStatusView.text =
+                "Izin folder tidak dapat disimpan. Coba pilih lokasi melalui Documents provider lain.\n$reason"
+            Toast.makeText(this, "Akses folder tidak dapat disimpan.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val previousUri = savedGameTreeUri
+        savedGameTreeUri = treeUri
+        getSharedPreferences(GAME_LIBRARY_PREFS, MODE_PRIVATE)
+            .edit()
+            .putString(SAVED_GAME_TREE_URI_KEY, treeUri.toString())
+            .apply()
+        updateGameLibraryControls()
+
+        if (previousUri != null && previousUri != treeUri) {
+            releaseSavedReadPermission(previousUri)
+        }
         inspectSelectedFolder(treeUri)
     }
 
+    private fun restoreSavedGameFolder() {
+        val savedValue = getSharedPreferences(GAME_LIBRARY_PREFS, MODE_PRIVATE)
+            .getString(SAVED_GAME_TREE_URI_KEY, null)
+        if (savedValue.isNullOrBlank()) {
+            savedGameTreeUri = null
+            gameFolderStatusView.text = "Belum ada folder game yang disimpan. Pilih folder hasil ekstraksi terlebih dahulu."
+            inspectionResultView.text = "No game folder inspected yet."
+            lastGameInspectionReport = ""
+            updateGameLibraryControls()
+            return
+        }
+
+        val savedUri = runCatching { Uri.parse(savedValue) }.getOrNull()
+        if (savedUri == null) {
+            clearSavedGameUriPreference()
+            savedGameTreeUri = null
+            gameFolderStatusView.text = "Lokasi folder tersimpan rusak. Silakan pilih folder game kembali."
+            updateGameLibraryControls()
+            return
+        }
+
+        val hasPersistedReadPermission = contentResolver.persistedUriPermissions.any { permission ->
+            permission.uri == savedUri && permission.isReadPermission
+        }
+        if (!hasPersistedReadPermission) {
+            clearSavedGameUriPreference()
+            savedGameTreeUri = null
+            gameFolderStatusView.text =
+                "Izin folder sebelumnya sudah tidak tersedia. Pilih ulang folder game untuk memberi akses."
+            inspectionResultView.text = "Folder lama tidak dapat dibuka karena izin baca sudah tidak tersimpan."
+            lastGameInspectionReport = inspectionResultView.text.toString()
+            updateGameLibraryControls()
+            return
+        }
+
+        savedGameTreeUri = savedUri
+        updateGameLibraryControls()
+        inspectSelectedFolder(savedUri)
+    }
+
     private fun inspectSelectedFolder(treeUri: Uri) {
+        val folderName = readFolderDisplayName(treeUri)
+        gameFolderStatusView.text = "Folder tersimpan: $folderName\nSedang memeriksa PARAM.SFO dan eboot.bin…"
         inspectionResultView.text = "Inspecting game metadata…"
+
         try {
             val rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
             val sceSys = findChild(treeUri, rootDocumentId, "sce_sys")
@@ -429,11 +560,103 @@ class MainActivity : Activity() {
             val ebootHeader = readFilePrefix(ebootUri, EBOOT_HEADER_BYTES)
 
             val report = NativeBridge.nativeInspectGameFiles(sfoBytes, ebootHeader)
+            lastGameInspectionReport = report
             inspectionResultView.text = report
+            gameFolderStatusView.text = if (report.startsWith("AOT GAME CONTENT VALIDATED")) {
+                "Folder tersimpan: $folderName\nStatus: metadata A.O.T. dan header executable cocok."
+            } else {
+                "Folder tersimpan: $folderName\nStatus: pemeriksaan gagal. Lihat detail di bawah; folder tetap disimpan agar bisa diuji ulang."
+            }
         } catch (error: Exception) {
             val reason = error.message ?: error.javaClass.simpleName
-            inspectionResultView.text = "GAME INSPECTION FAILED\n$reason"
+            lastGameInspectionReport = "GAME INSPECTION FAILED\n$reason"
+            inspectionResultView.text = lastGameInspectionReport
+            gameFolderStatusView.text =
+                "Folder tersimpan: $folderName\nAkses folder gagal. Folder mungkin dipindahkan, dihapus, dilepas, atau provider sedang tidak tersedia."
             Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
+        }
+        updateGameLibraryControls()
+    }
+
+    private fun readFolderDisplayName(treeUri: Uri): String {
+        return runCatching {
+            val rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
+            val rootDocumentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocumentId)
+            contentResolver.query(
+                rootDocumentUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(0)?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            }
+        }.getOrNull() ?: "Folder game"
+    }
+
+    private fun updateGameLibraryControls() {
+        val hasSavedFolder = savedGameTreeUri != null
+        recheckSavedGameButton.isEnabled = hasSavedFolder
+        removeSavedGameButton.isEnabled = hasSavedFolder
+        shareInspectionButton.isEnabled = lastGameInspectionReport.isNotBlank()
+    }
+
+    private fun removeSavedGameFolder() {
+        val oldUri = savedGameTreeUri
+        clearSavedGameUriPreference()
+        savedGameTreeUri = null
+        lastGameInspectionReport = ""
+        gameFolderStatusView.text = "Folder game dihapus dari pustaka aplikasi."
+        inspectionResultView.text = "Pilihan folder dihapus. File game asli di penyimpanan tidak ikut dihapus."
+        updateGameLibraryControls()
+        if (oldUri != null) releaseSavedReadPermission(oldUri)
+    }
+
+    private fun clearSavedGameUriPreference() {
+        getSharedPreferences(GAME_LIBRARY_PREFS, MODE_PRIVATE)
+            .edit()
+            .remove(SAVED_GAME_TREE_URI_KEY)
+            .apply()
+    }
+
+    private fun releaseSavedReadPermission(uri: Uri) {
+        runCatching {
+            contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+    }
+
+    private fun shareDiagnosticReport() {
+        if (lastGameInspectionReport.isBlank()) return
+        val report = buildString {
+            appendLine("AOT Freedom — Test Report")
+            appendLine("App version: ${BuildConfig.VERSION_NAME}")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("Saved game folder: ${if (savedGameTreeUri != null) "yes" else "no"}")
+            appendLine()
+            appendLine("GAME INSPECTION")
+            appendLine(lastGameInspectionReport)
+            appendLine()
+            appendLine("DEVICE PERFORMANCE PROFILE")
+            appendLine(performanceProfileView.text.toString())
+        }
+
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "AOT Freedom test report")
+            putExtra(Intent.EXTRA_TEXT, report)
+        }
+        runCatching {
+            startActivity(Intent.createChooser(sendIntent, "Share AOT Freedom test report"))
+        }.onFailure {
+            Toast.makeText(this, "Tidak ada aplikasi untuk membagikan laporan.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -524,6 +747,8 @@ class MainActivity : Activity() {
         private const val REQUEST_GAME_FOLDER = 4102
         private const val PERFORMANCE_PREFS = "aot_performance_preferences"
         private const val PERFORMANCE_PRESET_KEY = "selected_performance_preset"
+        private const val GAME_LIBRARY_PREFS = "aot_game_library"
+        private const val SAVED_GAME_TREE_URI_KEY = "saved_game_tree_uri"
         private const val PRESET_AUTOMATIC = 0
         private const val PRESET_BATTERY_SAVER = 4
         private const val MAX_SFO_BYTES = 1024 * 1024
