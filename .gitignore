@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+**/build/
+local.properties
+.gradle-cache/
+
+# Android / IDE
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Native build outputs
+cmake-build-*/
+*.o
+*.so
+*.a
+
+# Local SDK / NDK paths
