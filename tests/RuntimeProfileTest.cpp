@@ -111,6 +111,13 @@ int main() {
                severe_profile.thermal_safety_override,
                "severe thermal throttling forces Battery Saver")) return EXIT_FAILURE;
 
+    auto recovered_thermal = healthy;
+    recovered_thermal.thermal_status = 1;
+    if (!Check(BuildRuntimePerformanceProfile(
+                   recovered_thermal, PerformancePreset::Performance).effective ==
+                   PerformancePreset::Performance,
+               "profile can recover after thermal state returns to Light")) return EXIT_FAILURE;
+
     auto critical_thermal = healthy;
     critical_thermal.thermal_status = 4;
     if (!Check(BuildRuntimePerformanceProfile(critical_thermal, PerformancePreset::Balanced).effective ==
@@ -156,6 +163,33 @@ int main() {
                "report clamps available memory to total system memory")) return EXIT_FAILURE;
     if (!Check(report.find("configuration preview only") != std::string::npos,
                "report discloses that runtime subsystems are not connected")) return EXIT_FAILURE;
+
+    auto sustained_supported = healthy;
+    sustained_supported.sustained_performance_mode_info_available = true;
+    sustained_supported.sustained_performance_mode_supported = true;
+    const auto sustained_report = FormatRuntimePerformanceProfile(
+        sustained_supported,
+        BuildRuntimePerformanceProfile(sustained_supported, PerformancePreset::Balanced));
+    if (!Check(sustained_report.find("Sustained Performance Mode support: supported") != std::string::npos,
+               "report displays supported sustained-performance capability")) return EXIT_FAILURE;
+    if (!Check(sustained_report.find("request: not enabled") != std::string::npos,
+               "profile preview does not enable sustained mode automatically")) return EXIT_FAILURE;
+
+    auto sustained_unsupported = healthy;
+    sustained_unsupported.sustained_performance_mode_info_available = true;
+    sustained_unsupported.sustained_performance_mode_supported = false;
+    const auto unsupported_report = FormatRuntimePerformanceProfile(
+        sustained_unsupported,
+        BuildRuntimePerformanceProfile(sustained_unsupported, PerformancePreset::Balanced));
+    if (!Check(unsupported_report.find("Sustained Performance Mode support: not supported") != std::string::npos,
+               "report distinguishes unsupported sustained-performance capability")) return EXIT_FAILURE;
+
+    auto sustained_unknown = healthy;
+    const auto unknown_sustained_report = FormatRuntimePerformanceProfile(
+        sustained_unknown,
+        BuildRuntimePerformanceProfile(sustained_unknown, PerformancePreset::Balanced));
+    if (!Check(unknown_sustained_report.find("Sustained Performance Mode support: not reported") != std::string::npos,
+               "missing sustained-performance capability remains unknown")) return EXIT_FAILURE;
 
     if (!Check(ParsePerformancePreset(0) == PerformancePreset::Automatic &&
                ParsePerformancePreset(4) == PerformancePreset::BatterySaver &&

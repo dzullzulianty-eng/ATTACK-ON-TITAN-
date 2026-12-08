@@ -1,4 +1,4 @@
-# Architecture — Stage 3D
+# Architecture — Stage 3E
 
 ## Runtime layout
 
@@ -9,12 +9,16 @@
             |       +--> isLowRamDevice / lowMemory
             |       +--> PowerManager.isPowerSaveMode
             |       +--> PowerManager.getCurrentThermalStatus (API 29+)
+            |       +--> Thermal-status listener (API 29+, foreground only)
+            |       +--> ACTION_POWER_SAVE_MODE_CHANGED receiver
+            |       +--> isSustainedPerformanceModeSupported (capability only)
             |
             +--> NativeBridge (Java / JNI)
             |       +--> Engine metadata and status
             |       +--> Host CPU capability report
             |       +--> Host CPU topology report
             |       +--> Runtime profile preview
+            |       +--> Foreground thermal-session tracker
             |       +--> Bounded game-file inspection
             |
             v
@@ -24,6 +28,7 @@
             +--> hardware/HostCpuInfo
             +--> hardware/HostCpuTopology
             +--> hardware/RuntimeProfile
+            +--> hardware/ThermalSession
             +--> loader/GameLoader
             +--> cpu/ArmV7Cpu
 
@@ -69,6 +74,17 @@
 - Use complete capacity data to cap the proposed CPU-intensive worker ceiling to the high-capacity group size.
 - On unavailable or partial sysfs data, report unknown and keep the Stage 3C fallback profile. No CPU affinity is changed and no exact SoC/core model is inferred.
 - Synthetic host tests cover CPU-list parsing, heterogeneous/homogeneous capacity, cluster reporting, incomplete data, and profile fallback.
+
+## Stage 3E — Event-driven thermal monitoring
+
+- MainActivity registers the Android thermal-status listener on API 29+ while the Activity is started, then removes it in onStop.
+- A dynamically registered ACTION_POWER_SAVE_MODE_CHANGED receiver refreshes the profile whenever Battery Saver state changes.
+- Returning to the foreground takes a fresh Android system snapshot and starts a new thermal exposure session.
+- The native ThermalSessionTracker records total foreground monitoring time and time spent at Android MODERATE-or-worse and SEVERE-or-worse thermal states.
+- Durations use SystemClock.elapsedRealtime timestamps. Unknown status values are not counted as thermal exposure; clock rollback and integer overflow are handled safely.
+- PowerManager.isSustainedPerformanceModeSupported is queried and displayed, but Window.setSustainedPerformanceMode is not enabled automatically.
+- Thermal exposure represents framework status duration, not physical temperature, CPU/GPU frequency, frame time, FPS, or benchmark throughput.
+- Synthetic native tests validate interval accounting, status thresholds, unknown values, clock rollback, and overflow behavior.
 
 ## Guest CPU and host CPU are different
 

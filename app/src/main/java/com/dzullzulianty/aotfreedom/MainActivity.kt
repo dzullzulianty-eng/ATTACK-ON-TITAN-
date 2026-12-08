@@ -2,12 +2,16 @@ package com.dzullzulianty.aotfreedom
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.view.Gravity
 import android.view.View
@@ -25,6 +29,19 @@ class MainActivity : Activity() {
     private lateinit var inspectionResultView: TextView
     private lateinit var performancePresetSpinner: Spinner
     private lateinit var performanceProfileView: TextView
+    private var thermalStatusMonitor: Api29ThermalMonitor? = null
+    private var powerSaveReceiverRegistered = false
+    private var foregroundMonitoring = false
+    private var sustainedPerformanceSupportCode = Int.MIN_VALUE
+
+    private val powerSaveModeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED &&
+                foregroundMonitoring) {
+                refreshPerformanceProfileFromPreferences()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,10 +59,118 @@ class MainActivity : Activity() {
             .getOrElse { "CPU topology unavailable. Core classes remain unknown and no affinity changes are applied." }
 
         setContentView(createDashboard(engineInfo, engineStatus, hostCpuInfo, hostCpuTopology))
+    }
+
+    override fun onStart() {
+        super.onStart()
+        foregroundMonitoring = true
+
+        val initialThermalStatus = readCurrentThermalStatus()
+        runCatching {
+            NativeBridge.nativeResetThermalSession(
+                initialThermalStatus,
+                SystemClock.elapsedRealtime()
+            )
+        }
+
+        registerPowerSaveModeReceiver()
+        registerThermalStatusListener()
+        refreshPerformanceProfileFromPreferences()
+    }
+
+    override fun onStop() {
+        foregroundMonitoring = false
+        runCatching {
+            NativeBridge.nativeUpdateThermalSession(
+                readCurrentThermalStatus(),
+                SystemClock.elapsedRealtime()
+            )
+        }
+        unregisterThermalStatusListener()
+        unregisterPowerSaveModeReceiver()
+        super.onStop()
+    }
+
+    private fun registerPowerSaveModeReceiver() {
+        if (powerSaveReceiverRegistered) return
+        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        val registered = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(powerSaveModeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(powerSaveModeReceiver, filter)
+            }
+        }.isSuccess
+        powerSaveReceiverRegistered = registered
+    }
+
+    private fun unregisterPowerSaveModeReceiver() {
+        if (!powerSaveReceiverRegistered) return
+        runCatching { unregisterReceiver(powerSaveModeReceiver) }
+        powerSaveReceiverRegistered = false
+    }
+
+    private fun registerThermalStatusListener() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || thermalStatusMonitor != null) return
+        val powerManager = getSystemService(POWER_SERVICE) as? PowerManager ?: return
+        val monitor = Api29ThermalMonitor(powerManager) { status ->
+            if (foregroundMonitoring) {
+                refreshPerformanceProfileFromPreferences(status)
+            }
+        }
+        if (runCatching { monitor.register() }.isSuccess) {
+            thermalStatusMonitor = monitor
+        }
+    }
+
+    private fun unregisterThermalStatusListener() {
+        val monitor = thermalStatusMonitor ?: return
+        runCatching { monitor.unregister() }
+        thermalStatusMonitor = null
+    }
+
+    private fun readCurrentThermalStatus(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return -1
+        val powerManager = getSystemService(POWER_SERVICE) as? PowerManager ?: return -1
+        return runCatching { powerManager.getCurrentThermalStatus() }.getOrDefault(-1)
+    }
+
+    private fun refreshPerformanceProfileFromPreferences(thermalStatusOverride: Int? = null) {
         val savedPreset = getSharedPreferences(PERFORMANCE_PREFS, MODE_PRIVATE)
             .getInt(PERFORMANCE_PRESET_KEY, PRESET_AUTOMATIC)
             .coerceIn(PRESET_AUTOMATIC, PRESET_BATTERY_SAVER)
-        applyPerformanceProfile(savedPreset)
+        applyPerformanceProfile(savedPreset, thermalStatusOverride)
+    }
+
+    private fun sustainedPerformanceModeSupport(powerManager: PowerManager?): Int {
+        if (sustainedPerformanceSupportCode != Int.MIN_VALUE) {
+            return sustainedPerformanceSupportCode
+        }
+        sustainedPerformanceSupportCode = if (powerManager == null) {
+            -1
+        } else {
+            runCatching {
+                if (powerManager.isSustainedPerformanceModeSupported()) 1 else 0
+            }.getOrDefault(-1)
+        }
+        return sustainedPerformanceSupportCode
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+    private class Api29ThermalMonitor(
+        private val powerManager: PowerManager,
+        onThermalStatusChanged: (Int) -> Unit
+    ) {
+        private val listener = PowerManager.OnThermalStatusChangedListener(onThermalStatusChanged)
+
+        fun register() {
+            powerManager.addThermalStatusListener(listener)
+        }
+
+        fun unregister() {
+            powerManager.removeThermalStatusListener(listener)
+        }
     }
 
     private fun createDashboard(
@@ -121,6 +246,12 @@ class MainActivity : Activity() {
             Color.WHITE,
             false
         ).apply { setPadding(0, dp(6), 0, dp(6)) })
+        performancePanel.addView(label(
+            "LIVE MONITOR: the profile refreshes when Android reports a thermal-status or Battery Saver change. Thermal exposure is tracked only while this screen is in the foreground.",
+            11f,
+            Color.rgb(160, 180, 200),
+            false
+        ).apply { setPadding(0, dp(4), 0, dp(8)) })
 
         val presetLabels = arrayOf(
             "Automatic",
@@ -211,7 +342,10 @@ class MainActivity : Activity() {
         return scroll
     }
 
-    private fun applyPerformanceProfile(requestedPreset: Int) {
+    private fun applyPerformanceProfile(
+        requestedPreset: Int,
+        thermalStatusOverride: Int? = null
+    ) {
         performanceProfileView.text = "Checking available RAM and Android power/thermal state…"
 
         val report = runCatching {
@@ -227,21 +361,24 @@ class MainActivity : Activity() {
             val lowRamDevice = activityManager?.isLowRamDevice() ?: true
             val systemLowMemory = if (activityManager != null) memoryInfo.lowMemory else true
             val powerSaveMode = powerManager?.isPowerSaveMode() ?: false
-            val thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                runCatching { powerManager?.getCurrentThermalStatus() ?: -1 }.getOrDefault(-1)
-            } else {
-                -1
-            }
+            val thermalStatus = thermalStatusOverride ?: readCurrentThermalStatus()
+            val sustainedSupport = sustainedPerformanceModeSupport(powerManager)
 
-            NativeBridge.nativeBuildPerformanceProfile(
+            val profileReport = NativeBridge.nativeBuildPerformanceProfile(
                 requestedPreset,
                 totalMemory,
                 availableMemory,
                 lowRamDevice,
                 systemLowMemory,
                 powerSaveMode,
-                thermalStatus
+                thermalStatus,
+                sustainedSupport
             )
+            val thermalSessionReport = NativeBridge.nativeUpdateThermalSession(
+                thermalStatus,
+                SystemClock.elapsedRealtime()
+            )
+            "$profileReport\n\n$thermalSessionReport"
         }.getOrElse { error ->
             "Performance profile unavailable. Use Compatibility settings.\n${error.message ?: error.javaClass.simpleName}"
         }

@@ -11,6 +11,7 @@ add_library(aot_core_host STATIC
     ${AOT_CORE_DIR}/hardware/HostCpuInfo.cpp
     ${AOT_CORE_DIR}/hardware/HostCpuTopology.cpp
     ${AOT_CORE_DIR}/hardware/RuntimeProfile.cpp
+    ${AOT_CORE_DIR}/hardware/ThermalSession.cpp
     ${AOT_CORE_DIR}/cpu/ArmV7Cpu.cpp
 )
 
@@ -41,6 +42,9 @@ target_link_libraries(aot_runtime_profile_test PRIVATE aot_core_host)
 add_executable(aot_host_cpu_topology_test tests/HostCpuTopologyTest.cpp)
 target_link_libraries(aot_host_cpu_topology_test PRIVATE aot_core_host)
 
+add_executable(aot_thermal_session_test tests/ThermalSessionTest.cpp)
+target_link_libraries(aot_thermal_session_test PRIVATE aot_core_host)
+
 if(BUILD_TESTING)
     add_test(NAME aot_engine_smoke_test COMMAND aot_engine_smoke_test)
     add_test(NAME aot_game_loader_smoke_test COMMAND aot_game_loader_smoke_test)
@@ -48,4 +52,5 @@ if(BUILD_TESTING)
     add_test(NAME aot_armv7_cpu_test COMMAND aot_armv7_cpu_test)
     add_test(NAME aot_runtime_profile_test COMMAND aot_runtime_profile_test)
     add_test(NAME aot_host_cpu_topology_test COMMAND aot_host_cpu_topology_test)
+    add_test(NAME aot_thermal_session_test COMMAND aot_thermal_session_test)
 endif()

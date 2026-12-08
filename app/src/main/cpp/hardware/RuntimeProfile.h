@@ -27,6 +27,8 @@ struct RuntimeEnvironment final {
     // Android PowerManager thermal status: NONE=0, LIGHT=1, MODERATE=2,
     // SEVERE=3, CRITICAL=4, EMERGENCY=5, SHUTDOWN=6; -1 means unavailable.
     std::int32_t thermal_status{-1};
+    bool sustained_performance_mode_info_available{false};
+    bool sustained_performance_mode_supported{false};
 };
 
 /**

@@ -42,7 +42,7 @@
 - [x] Implement initial A32 data-processing operation family
 - [x] Implement immediate and immediate-shift operand decoding
 - [x] Implement B/BL control flow and PC/LR behavior
-- [x] Add tests for flags, shifter behavior, branches, and unsupported input
+- [x] Add tests for flags, shifter behavior, branches, PC behavior, and unsupported input
 - [ ] Implement Thumb-2 decode and execution
 - [ ] Implement guest load/store, memory alignment, and memory-access faults
 - [ ] Implement banked registers, privileged modes, SPSR, exceptions, and interrupts
@@ -73,6 +73,20 @@
 - [x] Add synthetic tests for parser, capacity groups, cluster IDs, and fallback
 - [ ] Verify sysfs visibility and topology output on physical Helio G88, G95/G96, and G99/G100 devices
 - [ ] Calibrate worker concurrency from sustained workloads and frame-time measurements
+
+## Stage 3E — Event-driven thermal and sustained-mode diagnostics
+
+- [x] Register Android API 29+ thermal-status listener while the Activity is foregrounded
+- [x] Remove the listener when the Activity stops
+- [x] Refresh the selected device profile on thermal-status changes
+- [x] Refresh the selected device profile on Battery Saver broadcasts
+- [x] Refresh profile and start a new thermal exposure session when foregrounded
+- [x] Track total, MODERATE-or-worse, and SEVERE-or-worse foreground exposure durations
+- [x] Use elapsed-realtime timestamps with clock rollback and overflow safeguards
+- [x] Detect and report Sustained Performance Mode capability without enabling it
+- [x] Add native tests for exposure accounting and sustained-mode report semantics
+- [ ] Verify Android listener and broadcast lifecycle on physical Helio G88, G95/G96, and G99/G100 devices
+- [ ] Measure actual game frame times and sustained performance after a renderer and workload exist
 
 ## Later stages
 

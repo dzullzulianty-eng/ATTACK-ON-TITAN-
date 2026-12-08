@@ -7,6 +7,7 @@ add_library(aot_core STATIC
     hardware/HostCpuInfo.cpp
     hardware/HostCpuTopology.cpp
     hardware/RuntimeProfile.cpp
+    hardware/ThermalSession.cpp
     cpu/ArmV7Cpu.cpp
 )
 

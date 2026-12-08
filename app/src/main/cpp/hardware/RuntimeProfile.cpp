@@ -252,6 +252,11 @@ std::string FormatRuntimePerformanceProfile(
            << "\nSystem low-memory warning: " << (environment.low_memory ? "yes" : "no")
            << "\nPower saver: " << (environment.power_save_mode ? "on" : "off")
            << "\nThermal status: " << GetThermalStatusName(environment.thermal_status)
+           << "\nSustained Performance Mode support: "
+           << (!environment.sustained_performance_mode_info_available
+                ? "not reported"
+                : (environment.sustained_performance_mode_supported ? "supported" : "not supported"))
+           << "\nSustained Performance Mode request: not enabled by this preview"
            << "\nPlanned render scale: " << profile.render_scale_percent << "%"
            << "\nPlanned texture-cache budget: " << profile.texture_cache_budget_mib << " MiB"
            << "\nAdvisory background concurrency: " << profile.advisory_background_worker_limit

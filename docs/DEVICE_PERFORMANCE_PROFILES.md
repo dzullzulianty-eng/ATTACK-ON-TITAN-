@@ -1,24 +1,23 @@
-# Device performance profiles — Stage 3C / 3D
+# Device performance profiles — Stage 3C / 3D / 3E
 
 ## Goal
 
-Provide consistent, user-selectable compatibility presets for Android ARM64 devices in the MediaTek Helio G88 through G100 target range. The profile adapts to resources and conditions reported by the running Android system instead of matching a marketing chipset string.
+Provide consistent, user-selectable compatibility presets for Android ARM64 devices in the MediaTek Helio G88 through G100 target range. The profile adapts to resources and conditions reported by Android instead of matching a marketing chipset string.
 
 ## Android system inputs
 
 - Native host ABI and online logical CPU count from Stage 3A.
 - Best-effort per-core CPU capacity and optional cluster IDs from Stage 3D Android/Linux sysfs probing.
 - Total system RAM and available RAM from ActivityManager.MemoryInfo.
-- Android lowMemory signal from ActivityManager.MemoryInfo.
-- Android low-RAM device classification from ActivityManager.isLowRamDevice().
+- Android lowMemory and low-RAM device flags.
 - Battery/power-save state from PowerManager.isPowerSaveMode().
-- Current thermal status from PowerManager.getCurrentThermalStatus() on Android API 29 and later. Older versions report the thermal state as unavailable.
+- Thermal status from PowerManager.getCurrentThermalStatus() on Android API 29+.
+- Event-driven thermal-status changes on Android API 29+ and Battery Saver change broadcasts.
+- Sustained Performance Mode capability from PowerManager.isSustainedPerformanceModeSupported() on API 24+.
 
 availMem is a system-level estimate of available memory. It is not the same as completely unused/free RAM.
 
 ## Presets
-
-The preview uses the following proposed settings:
 
 | Preset | Render scale | Texture-cache budget | Advisory background-job limit | CPU-intensive worker ceiling before topology cap | Frame target |
 |---|---:|---:|---:|---:|---:|
@@ -27,40 +26,46 @@ The preview uses the following proposed settings:
 | Performance | 100% | 192 MiB | 3 | 3 | 30 FPS |
 | Battery Saver | 50% | 64 MiB | 1 | 1 | 20 FPS |
 
-Automatic is not a separate render-quality tier; it chooses Compatibility, Balanced, or Battery Saver according to the current system snapshot.
+These are proposed values only. No renderer, frame pacer, cache, or worker pool currently applies them.
 
-## Selection and safety rules
+## Thermal and power behavior
 
-- Severe thermal status or worse, or Android power-save mode, forces Battery Saver.
-- Android low-memory, low-RAM, unavailable/zero RAM data, total RAM below 4 GiB, or available RAM below 768 MiB forces Compatibility unless Battery Saver already applies.
-- Moderate thermal status reduces non-battery profiles to Compatibility.
-- Balanced requires ARM64, at least six online logical CPUs, at least 4 GiB total RAM, and at least 1 GiB available RAM.
-- Performance requires ARM64, at least eight online logical CPUs, at least 6 GiB total RAM, and at least 1536 MiB available RAM.
-- If Performance requirements are not met but Balanced requirements are met, Performance is reduced to Balanced.
-- If host information is unknown or not ARM64, aggressive profiles are not enabled.
-- CPU topology is an advisory adjustment only. When all online per-core capacity values are present and show heterogeneous capacity, CPU-intensive worker concurrency is capped to the number of CPUs at least 95% of the highest reported capacity.
-- Missing or partial topology information does not disable an otherwise qualified profile; it preserves the preset's existing worker-concurrency fallback.
+- On API 29+, Android thermal-status events rebuild the profile from current system memory, power, thermal, and topology information.
+- On all supported Android versions, Battery Saver change broadcasts rebuild the profile.
+- Returning to the foreground refreshes the current snapshot.
+- The native selection rules remain unchanged: Severe thermal status or worse, or Battery Saver, forces Battery Saver; Moderate status lowers non-saver profiles to Compatibility.
+- On API 26–28, thermal event monitoring is unavailable and thermal status remains unknown. Memory, power-save, topology, and foreground refreshes continue to work.
+- Listener and receiver registrations exist only while MainActivity is started. No background service or polling loop is used.
 
-These are conservative policy thresholds for a preview implementation. They are not benchmark-derived chipset rankings.
+## Sustained Performance Mode
+
+The app reports whether Android says Sustained Performance Mode is supported. It does not enable the mode or assume support guarantees a performance gain. The feature is not requested until a real renderer/workload exists and actual frame-time/thermal behavior can be measured.
+
+## Thermal-session exposure metric
+
+While MainActivity is foregrounded, the native tracker accumulates:
+- Total foreground monitoring duration.
+- Duration while Android reports MODERATE or worse.
+- Duration while Android reports SEVERE or worse.
+
+The foreground monitoring session resets each time MainActivity starts. The tracker uses elapsed realtime timestamps and ignores unknown/out-of-range thermal states when counting thermal exposure.
+
+This is not a physical temperature sensor reading and is not CPU/GPU frequency, utilization, frame pacing, FPS, or benchmark performance. Vendor thermal policy may vary by device and firmware.
 
 ## Topology interpretation
 
-The kernel's cpu_capacity attribute is used as a relative capacity signal. The app reports capacity classes and ratios; it does not identify Cortex-A75/A76/A55 cores, infer the Helio SKU, or assume CPU indexes map to big/little classes. The optional topology/cluster_id value is displayed only when available on every online CPU.
+The kernel's cpu_capacity attribute is a relative capacity signal. The app reports capacity classes and ratios; it does not identify Cortex-A75/A76/A55 cores, infer the Helio SKU, or assume CPU indexes map to big/little classes. Optional topology cluster_id values are shown only when available on every online CPU.
 
 ## Important current limitations
 
-The current A32 interpreter is not connected to a complete guest CPU scheduler. The project has no game renderer, render-scale implementation, texture cache, frame pacer, or parallel background worker pool. Therefore:
-
-- Render scale is a proposed percentage only.
-- Texture-cache budget is a future allocation limit only.
-- Background-job concurrency is an advisory ceiling only, not the number of running guest CPU cores.
-- CPU-intensive worker ceiling is an advisory limit and does not create workers or pin them to selected CPUs.
-- Frame rate is a future target/cap proposal; it does not mean the game currently runs at that rate.
-- The selected preset is saved in SharedPreferences, but it does not change graphics quality or CPU execution yet.
-- The profile is recalculated when the user presses Apply; a thermal listener and continuous adaptation have not been implemented.
+- The current A32 interpreter is not connected to a complete guest CPU scheduler.
+- Render scale, texture-cache budget, background-job concurrency, CPU-intensive worker ceiling, and frame target remain advisory only.
+- The selected preset is saved in SharedPreferences. The profile is recalculated on user Apply, foreground start, thermal change, and Battery Saver change.
+- The project does not measure CPU temperature in degrees, sustained clock frequency, GPU frequency, frame time, FPS, or benchmark throughput.
+- No worker threads are created, and no CPU affinity is changed.
 
 ## Helio compatibility strategy
 
-The detector does not pretend to know the exact G88, G95, G96, G99, or G100 SKU from core count. Memory configurations, vendor kernel exposure, current background load, and thermal state can differ even within a chipset family. This Stage 3C/3D policy adapts to the reported system snapshot and leaves real-device calibration as an explicit task.
+The detector does not pretend to know the exact G88, G95, G96, G99, or G100 SKU from core count. Memory configurations, vendor kernel exposure, current background load, and thermal state can differ even within a chipset family.
 
-To validate this for release, run the same workload on physical G88, G95/G96, and G99/G100 devices at multiple RAM variants and thermal states, record frame pacing and memory pressure, then adjust thresholds from measured data—not guesses.
+To validate for release, run the same real game workload on physical G88, G95/G96, and G99/G100 devices at multiple RAM variants and thermal states. Record actual frame times and memory pressure after a real runtime and renderer exist, then adjust thresholds from measurements—not guesses.

@@ -31,8 +31,15 @@ public final class NativeBridge {
             boolean lowRamDevice,
             boolean lowMemory,
             boolean powerSaveMode,
-            int thermalStatus
+            int thermalStatus,
+            int sustainedPerformanceModeSupport
     );
+
+    /** Starts a new foreground thermal-exposure monitoring session. */
+    public static native void nativeResetThermalSession(int thermalStatus, long elapsedRealtimeMs);
+
+    /** Records a thermal-status transition and returns current session exposure totals. */
+    public static native String nativeUpdateThermalSession(int thermalStatus, long elapsedRealtimeMs);
 
     /**
      * Inspects a bounded PARAM.SFO byte array and the first bytes of eboot.bin.
