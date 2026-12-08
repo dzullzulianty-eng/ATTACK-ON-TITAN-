@@ -2,7 +2,7 @@
 
 ## Android build
 
-1. Install JDK 17+, Android SDK Platform 36, Android NDK 28.2.13676358, and CMake 3.22.1.
+1. Install JDK 17+, Gradle Wrapper 9.8.2 (the repository wrapper), Android Gradle Plugin 9.5.3, Android SDK Platform 36, SDK Build Tools 36.0.0, Android NDK 28.2.13676358, and CMake 3.22.1.
 2. Open the repository root in Android Studio.
 3. Let Gradle sync and install any requested SDK components.
 4. Build app > Tasks > build > assembleDebug, or run ./gradlew :app:assembleDebug.
@@ -12,7 +12,7 @@ The Android app currently packages only arm64-v8a. Stage 4A adds a persistent, s
 
 ## GitHub Actions APK build
 
-The workflow at .github/workflows/android-debug-apk.yml runs native CMake/CTest first, then builds the arm64-v8a debug APK with the documented JDK/SDK/NDK versions. It runs automatically on pushes to main and can also be started manually from the GitHub Actions tab.
+The workflow at .github/workflows/android-debug-apk.yml runs native CMake/CTest first, then builds the arm64-v8a debug APK with JDK 17, AGP 9.5.3, Gradle 9.8.2, SDK Platform 36 / Build Tools 36.0.0, NDK 28.2.13676358, and CMake 3.22.1. It runs automatically on pushes to main and can also be started manually from the GitHub Actions tab.
 
 When the workflow succeeds, download the artifact named aot-freedom-debug-apk. The artifact is retained for 14 days. A failed workflow does not publish an APK; inspect its native-test or Gradle build logs before installing anything.
 
