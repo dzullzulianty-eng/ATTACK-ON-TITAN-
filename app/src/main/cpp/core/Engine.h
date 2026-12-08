@@ -4,10 +4,10 @@
 
 namespace aot::engine {
 
-/** Identifies this first-stage native engine foundation. */
+/** Identifies the current native engine milestone. */
 [[nodiscard]] std::string_view GetEngineInfo() noexcept;
 
-/** Explicitly reports what is and is not implemented in Stage 1. */
+/** Explicitly reports what is and is not implemented in the current stage. */
 [[nodiscard]] std::string_view GetEngineStatus() noexcept;
 
 }  // namespace aot::engine

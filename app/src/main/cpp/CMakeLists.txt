@@ -3,11 +3,13 @@ project(aot_android_engine LANGUAGES CXX)
 
 add_library(aot_core STATIC
     core/Engine.cpp
+    loader/GameLoader.cpp
 )
 
 target_include_directories(aot_core
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/core
+        ${CMAKE_CURRENT_SOURCE_DIR}/loader
 )
 
 target_compile_features(aot_core PUBLIC cxx_std_20)
@@ -20,6 +22,7 @@ add_library(aot_engine SHARED
 target_include_directories(aot_engine
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/core
+        ${CMAKE_CURRENT_SOURCE_DIR}/loader
 )
 
 target_compile_features(aot_engine PRIVATE cxx_std_20)

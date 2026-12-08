@@ -3,19 +3,27 @@ project(aot_freedom_native_tests LANGUAGES CXX)
 
 include(CTest)
 
-add_executable(aot_engine_smoke_test
-    app/src/main/cpp/core/Engine.cpp
-    tests/EngineSmokeTest.cpp
+set(AOT_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/app/src/main/cpp")
+
+add_library(aot_core_host STATIC
+    ${AOT_CORE_DIR}/core/Engine.cpp
+    ${AOT_CORE_DIR}/loader/GameLoader.cpp
 )
 
-target_include_directories(aot_engine_smoke_test
-    PRIVATE
-        app/src/main/cpp/core
+target_include_directories(aot_core_host PUBLIC
+    ${AOT_CORE_DIR}/core
+    ${AOT_CORE_DIR}/loader
 )
+target_compile_features(aot_core_host PUBLIC cxx_std_20)
+target_compile_options(aot_core_host PRIVATE -Wall -Wextra -Wpedantic)
 
-target_compile_features(aot_engine_smoke_test PRIVATE cxx_std_20)
-target_compile_options(aot_engine_smoke_test PRIVATE -Wall -Wextra -Wpedantic)
+add_executable(aot_engine_smoke_test tests/EngineSmokeTest.cpp)
+target_link_libraries(aot_engine_smoke_test PRIVATE aot_core_host)
+
+add_executable(aot_game_loader_smoke_test tests/GameLoaderSmokeTest.cpp)
+target_link_libraries(aot_game_loader_smoke_test PRIVATE aot_core_host)
 
 if(BUILD_TESTING)
     add_test(NAME aot_engine_smoke_test COMMAND aot_engine_smoke_test)
+    add_test(NAME aot_game_loader_smoke_test COMMAND aot_game_loader_smoke_test)
 endif()

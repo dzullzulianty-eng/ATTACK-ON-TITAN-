@@ -1,8 +1,11 @@
 package com.dzullzulianty.aotfreedom
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -10,8 +13,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 
 class MainActivity : Activity() {
+    private lateinit var inspectionResultView: TextView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -46,7 +53,7 @@ class MainActivity : Activity() {
         })
 
         val summary = panel()
-        summary.addView(label("PROJECT FOUNDATION", 12f, Color.rgb(115, 205, 239), true))
+        summary.addView(label("NATIVE ENGINE", 12f, Color.rgb(115, 205, 239), true))
         summary.addView(label(engineInfo, 17f, Color.WHITE, true).apply {
             setPadding(0, dp(8), 0, dp(4))
         })
@@ -56,34 +63,158 @@ class MainActivity : Activity() {
         val details = panel().apply {
             setPadding(dp(18), dp(14), dp(18), dp(14))
         }
-        details.addView(label("CURRENT MILESTONE", 11f, Color.rgb(115, 205, 239), true))
-        details.addView(label("Stage 1 / 10 — Android + C++ foundation", 15f, Color.WHITE, true).apply {
-            setPadding(0, dp(7), 0, dp(3))
+        details.addView(label("STAGE 2 — GAME FILE INSPECTOR", 11f, Color.rgb(115, 205, 239), true))
+        details.addView(label("Select the extracted PS Vita game folder. It must contain eboot.bin and sce_sys/param.sfo.", 14f, Color.WHITE, false).apply {
+            setPadding(0, dp(7), 0, 0)
         })
-        details.addView(label("Game execution: not implemented yet", 13f, Color.rgb(255, 203, 119), false))
-        details.addView(label("No game, firmware, keys, or copyrighted assets are included.", 12f, Color.rgb(157, 174, 194), false).apply {
-            setPadding(0, dp(5), 0, 0)
+        details.addView(label("VPK/PKG archive extraction and game execution are not implemented yet.", 12f, Color.rgb(255, 203, 119), false).apply {
+            setPadding(0, dp(7), 0, 0)
         })
         val detailsParams = matchWidth().apply { topMargin = dp(12) }
         page.addView(details, detailsParams)
 
-        val checkButton = Button(this).apply {
-            text = "CHECK NATIVE ENGINE"
+        val inspectButton = Button(this).apply {
+            text = "SELECT EXTRACTED GAME FOLDER"
             isAllCaps = false
-            setOnClickListener {
-                Toast.makeText(this@MainActivity, engineStatus, Toast.LENGTH_LONG).show()
-            }
+            setOnClickListener { openGameFolderPicker() }
         }
         val buttonParams = matchWidth().apply { topMargin = dp(14) }
-        page.addView(checkButton, buttonParams)
+        page.addView(inspectButton, buttonParams)
 
-        page.addView(label("A new implementation. No Vita3K source is bundled.", 11f, Color.rgb(120, 139, 160), false).apply {
+        inspectionResultView = label(
+            "No game folder inspected yet.",
+            13f,
+            Color.rgb(190, 205, 221),
+            false
+        ).apply {
+            setPadding(dp(4), dp(12), dp(4), dp(12))
+        }
+        page.addView(inspectionResultView, matchWidth())
+
+        page.addView(label("File inspection only — no PS Vita code is executed.", 11f, Color.rgb(120, 139, 160), false).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(8), 0, 0)
         })
 
         return scroll
     }
+
+    private fun openGameFolderPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_GAME_FOLDER)
+    }
+
+    @Deprecated("Uses the platform Storage Access Framework folder picker for broad Android compatibility.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_GAME_FOLDER || resultCode != RESULT_OK) return
+
+        val resultIntent = data ?: return
+        val treeUri = resultIntent.data ?: return
+        val readPermission = resultIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        runCatching { contentResolver.takePersistableUriPermission(treeUri, readPermission) }
+        inspectSelectedFolder(treeUri)
+    }
+
+    private fun inspectSelectedFolder(treeUri: Uri) {
+        inspectionResultView.text = "Inspecting game metadata…"
+        try {
+            val rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
+            val sceSys = findChild(treeUri, rootDocumentId, "sce_sys")
+                ?: throw IOException("Folder does not contain sce_sys/.")
+            if (sceSys.mimeType != DocumentsContract.Document.MIME_TYPE_DIR) {
+                throw IOException("sce_sys is not a directory.")
+            }
+
+            val paramSfo = findChild(treeUri, sceSys.documentId, "param.sfo")
+                ?: throw IOException("Folder does not contain sce_sys/param.sfo.")
+            val eboot = findChild(treeUri, rootDocumentId, "eboot.bin")
+                ?: throw IOException("Folder does not contain eboot.bin.")
+            if (paramSfo.mimeType == DocumentsContract.Document.MIME_TYPE_DIR ||
+                eboot.mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
+                throw IOException("param.sfo and eboot.bin must be files, not folders.")
+            }
+
+            val sfoUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, paramSfo.documentId)
+            val ebootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, eboot.documentId)
+            val sfoBytes = readBoundedFile(sfoUri, MAX_SFO_BYTES)
+            val ebootHeader = readFilePrefix(ebootUri, EBOOT_HEADER_BYTES)
+
+            val report = NativeBridge.nativeInspectGameFiles(sfoBytes, ebootHeader)
+            inspectionResultView.text = report
+        } catch (error: Exception) {
+            val reason = error.message ?: error.javaClass.simpleName
+            inspectionResultView.text = "GAME INSPECTION FAILED\n$reason"
+            Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun findChild(treeUri: Uri, parentDocumentId: String, targetName: String): ChildDocument? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        )
+
+        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameColumn).equals(targetName, ignoreCase = true)) {
+                    return ChildDocument(
+                        documentId = cursor.getString(idColumn),
+                        mimeType = cursor.getString(mimeColumn)
+                    )
+                }
+            }
+        } ?: throw IOException("Android file provider could not list the selected folder.")
+        return null
+    }
+
+    private fun readBoundedFile(uri: Uri, maximumBytes: Int): ByteArray {
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IOException("Could not open PARAM.SFO.")
+        input.use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                if (output.size() > maximumBytes - count) {
+                    throw IOException("PARAM.SFO exceeds the 1 MiB safety limit.")
+                }
+                output.write(buffer, 0, count)
+            }
+            if (output.size() < MIN_SFO_BYTES) {
+                throw IOException("PARAM.SFO is incomplete.")
+            }
+            return output.toByteArray()
+        }
+    }
+
+    private fun readFilePrefix(uri: Uri, maximumBytes: Int): ByteArray {
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IOException("Could not open eboot.bin.")
+        input.use { stream ->
+            val output = ByteArrayOutputStream(maximumBytes)
+            val buffer = ByteArray(maximumBytes)
+            while (output.size() < maximumBytes) {
+                val count = stream.read(buffer, 0, maximumBytes - output.size())
+                if (count < 0) break
+                if (count > 0) output.write(buffer, 0, count)
+            }
+            if (output.size() < 4) throw IOException("eboot.bin is too small to contain an executable header.")
+            return output.toByteArray()
+        }
+    }
+
+    private data class ChildDocument(val documentId: String, val mimeType: String)
 
     private fun panel(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -102,4 +233,11 @@ class MainActivity : Activity() {
         LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val REQUEST_GAME_FOLDER = 4102
+        private const val MAX_SFO_BYTES = 1024 * 1024
+        private const val MIN_SFO_BYTES = 20
+        private const val EBOOT_HEADER_BYTES = 32
+    }
 }

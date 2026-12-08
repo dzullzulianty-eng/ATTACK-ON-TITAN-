@@ -13,4 +13,10 @@ public final class NativeBridge {
     public static native String nativeGetEngineInfo();
 
     public static native String nativeGetEngineStatus();
+
+    /**
+     * Inspects a bounded PARAM.SFO byte array and the first bytes of eboot.bin.
+     * This validates metadata and header prefixes only; it does not authenticate or execute the game.
+     */
+    public static native String nativeInspectGameFiles(byte[] paramSfo, byte[] ebootHeader);
 }

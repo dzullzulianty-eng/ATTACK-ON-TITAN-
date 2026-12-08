@@ -11,14 +11,21 @@
 - [ ] Android SDK/NDK build verified on a configured Android build host
 - [ ] Install and launch verified on a physical Android device
 
-## Stage 2 — Game research and executable loading specification
+## Stage 2 — AOT game metadata loader
 
-- Identify the exact PS Vita region/title ID and executable layout.
-- Document the required file formats and metadata without bundling copyrighted files.
-- Define loader boundaries and test fixtures built from self-authored synthetic data.
-- Do not attempt to boot game code until the loader and required security/system assumptions are understood.
+- [x] Audit and preserve Stage 1 architecture
+- [x] Parse bounded PSF/PARAM.SFO metadata
+- [x] Check AOT regional Title ID allowlist
+- [x] Recognize Vita SELF and ARM ELF32 header prefixes
+- [x] Select an extracted game folder through Android SAF
+- [x] Pass bounded file bytes across JNI for native inspection
+- [x] Add synthetic native tests for valid and malformed input
+- [ ] Direct VPK/ZIP archive indexing and extraction
+- [ ] Retail PKG metadata/decryption support
+- [ ] SELF authentication/decryption and executable loading
+- [ ] Verify against a legitimate user-provided game dump on device
 
-## Later stages
+## Next stages
 
 3. CPU architecture and execution model.
 4. Memory map, threads, synchronization, and kernel services.

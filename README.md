@@ -1,41 +1,37 @@
 # AOT Freedom Emulator
 
-A new Android application and native-engine project focused on investigating and, over time, emulating the PS Vita release of **A.O.T. Wings of Freedom**.
+A new Android application and native-engine project focused on a single PS Vita game: **Attack on Titan / A.O.T. Wings of Freedom**. The repository starts with an independently written Android + C++20 foundation; it does not bundle Vita3K source code.
 
-> **Current state: Stage 1 foundation only.** This repository currently contains an Android shell, a JNI bridge, and a small C++20 native foundation. It does **not** emulate a PS Vita, boot the game, load VPK/PKG files, or implement Vita CPU/GPU/kernel services yet.
+> **Current state: Stage 2 — metadata inspection only.** The app can inspect a user-selected, already extracted game folder. It does not yet boot or emulate the game.
 
-## Project principles
+## Implemented
 
-- New implementation; no Vita3K source code is copied into this repository.
-- Game-specific scope: A.O.T. Wings of Freedom for PS Vita.
-- Android UI: Kotlin.
-- Native engine: C++20.
-- Android/native boundary: JNI.
-- Native build: CMake + Android NDK.
-- First Android ABI: `arm64-v8a`.
-- No game, firmware, keys, updates, DLC, or copyrighted game assets are bundled.
+- Android landscape application (Kotlin / Java).
+- C++20 native library connected through JNI.
+- CMake Android build and host-side native tests.
+- Android Storage Access Framework folder picker.
+- Bounded parser for `sce_sys/param.sfo`.
+- AOT-only regional Title ID allowlist.
+- Recognition of PS Vita SELF (`SCE\0`) and little-endian ARM ELF32 header prefixes.
+- Tests for valid metadata, Title ID filtering, malformed SFO input, and executable headers.
 
-## Stage 1 contents
+## Not implemented yet
 
-- Android Gradle application skeleton.
-- Landscape startup screen showing truthful engine status.
-- JNI bridge to a small native C++20 library.
-- CMake Android build configuration.
-- Host-side CMake smoke test for the engine foundation.
-- Architecture, roadmap, and build notes.
+- Direct VPK/ZIP or retail PKG archive loading.
+- SELF signature authentication, decryption, or executable section loading.
+- PS Vita CPU, GPU, kernel, audio, or game execution.
+- Android APK/device verification.
+
+The folder inspector reads only `sce_sys/param.sfo` and the first 32 bytes of `eboot.bin`. It does not copy or modify the selected game directory. To inspect a VPK, extract it with a file manager and select the extracted application directory which contains `eboot.bin` and `sce_sys/param.sfo`.
 
 ## Build requirements
 
-- JDK 17 or newer supported by the selected Android Gradle Plugin.
-- Android SDK Platform 36.
-- Android NDK `28.2.13676358`.
-- CMake `3.22.1` from Android SDK.
-- Gradle wrapper (Gradle `9.8.2`).
+- JDK 17
+- Android SDK Platform 36
+- Android Gradle Plugin 9.6.0 with Gradle 9.8.2
+- Android NDK `28.2.13676358`
+- CMake `3.22.1` from Android SDK
 
-Open the repository root in a current Android Studio installation, allow Gradle sync, then build the `app` debug variant. The project does not include local SDK paths; configure `local.properties` through Android Studio or set `ANDROID_HOME`/`ANDROID_SDK_ROOT` in the environment.
+Open the repository root in Android Studio and build `app` > `assembleDebug`, or run `./gradlew :app:assembleDebug`. The debug APK output path is `app/build/outputs/apk/debug/app-debug.apk`.
 
-For native host smoke tests, see [`docs/BUILD.md`](docs/BUILD.md).
-
-## Important technical limitation
-
-Supporting only one game can reduce the compatibility scope, but it does not remove the need to implement the Vita runtime requirements used by that game. Later stages must identify those requirements from legitimate game metadata, executable analysis, logs, and incremental tests. No compatibility or performance claim should be made until verified on a real device.
+For architecture, supported game IDs, format handling, and limitations, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/GAME_FORMATS.md`](docs/GAME_FORMATS.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md).
