@@ -18,6 +18,20 @@ public final class NativeBridge {
     public static native String nativeGetHostCpuInfo();
 
     /**
+     * Builds an adaptive tuning preview from Android memory, power, and thermal signals.
+     * The returned values are recommendations; runtime rendering/worker systems are not connected yet.
+     */
+    public static native String nativeBuildPerformanceProfile(
+            int requestedPreset,
+            long totalMemoryBytes,
+            long availableMemoryBytes,
+            boolean lowRamDevice,
+            boolean lowMemory,
+            boolean powerSaveMode,
+            int thermalStatus
+    );
+
+    /**
      * Inspects a bounded PARAM.SFO byte array and the first bytes of eboot.bin.
      * This validates metadata and header prefixes only; it does not authenticate or execute the game.
      */

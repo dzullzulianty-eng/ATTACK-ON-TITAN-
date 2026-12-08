@@ -10,6 +10,7 @@
 #include "Engine.h"
 #include "GameLoader.h"
 #include "HostCpuInfo.h"
+#include "RuntimeProfile.h"
 
 namespace {
 
@@ -70,6 +71,40 @@ Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeGetHostCpuInfo(
         return MakeJavaString(env, aot::hardware::FormatHostCpuInfoReport(info));
     } catch (...) {
         return env->NewStringUTF("Host CPU profile unavailable. Conservative execution settings must be used.");
+    }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeBuildPerformanceProfile(
+    JNIEnv* env,
+    jclass /* clazz */,
+    jint requested_preset,
+    jlong total_memory_bytes,
+    jlong available_memory_bytes,
+    jboolean low_ram_device,
+    jboolean low_memory,
+    jboolean power_save_mode,
+    jint thermal_status) {
+    try {
+        aot::hardware::RuntimeEnvironment environment{};
+        environment.cpu = aot::hardware::DetectHostCpuInfo();
+        environment.total_memory_bytes = total_memory_bytes > 0
+            ? static_cast<std::uint64_t>(total_memory_bytes) : 0U;
+        environment.available_memory_bytes = available_memory_bytes > 0
+            ? static_cast<std::uint64_t>(available_memory_bytes) : 0U;
+        environment.low_ram_device = low_ram_device == JNI_TRUE;
+        environment.low_memory = low_memory == JNI_TRUE;
+        environment.power_save_mode = power_save_mode == JNI_TRUE;
+        environment.thermal_status = (thermal_status >= -1 && thermal_status <= 6)
+            ? static_cast<std::int32_t>(thermal_status) : -1;
+
+        const auto requested = aot::hardware::ParsePerformancePreset(requested_preset);
+        const auto profile = aot::hardware::BuildRuntimePerformanceProfile(environment, requested);
+        return MakeJavaString(env, aot::hardware::FormatRuntimePerformanceProfile(environment, profile));
+    } catch (const std::bad_alloc&) {
+        return env->NewStringUTF("Performance profile unavailable: insufficient memory. Use Compatibility settings.");
+    } catch (...) {
+        return env->NewStringUTF("Performance profile unavailable. Conservative settings must be used.");
     }
 }
 

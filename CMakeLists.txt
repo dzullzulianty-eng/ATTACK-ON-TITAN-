@@ -9,6 +9,7 @@ add_library(aot_core_host STATIC
     ${AOT_CORE_DIR}/core/Engine.cpp
     ${AOT_CORE_DIR}/loader/GameLoader.cpp
     ${AOT_CORE_DIR}/hardware/HostCpuInfo.cpp
+    ${AOT_CORE_DIR}/hardware/RuntimeProfile.cpp
     ${AOT_CORE_DIR}/cpu/ArmV7Cpu.cpp
 )
 
@@ -44,4 +45,11 @@ target_link_libraries(aot_armv7_cpu_test PRIVATE aot_core_host)
 
 if(BUILD_TESTING)
     add_test(NAME aot_armv7_cpu_test COMMAND aot_armv7_cpu_test)
+endif()
+
+add_executable(aot_runtime_profile_test tests/RuntimeProfileTest.cpp)
+target_link_libraries(aot_runtime_profile_test PRIVATE aot_core_host)
+
+if(BUILD_TESTING)
+    add_test(NAME aot_runtime_profile_test COMMAND aot_runtime_profile_test)
 endif()

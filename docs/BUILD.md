@@ -8,7 +8,7 @@
 4. Build app > Tasks > build > assembleDebug, or run ./gradlew :app:assembleDebug.
 5. The debug APK is normally produced at app/build/outputs/apk/debug/app-debug.apk.
 
-The Android app currently packages only arm64-v8a. Stage 3A probes host CPU capabilities; Stage 3B adds a native guest A32 interpreter component. Neither stage boots the PS Vita game.
+The Android app currently packages only arm64-v8a. Stage 3C reads Android memory and power/thermal signals to calculate a profile preview. The preview does not yet apply runtime graphics or CPU scheduling settings.
 
 ## Host native tests
 
@@ -22,7 +22,8 @@ The native test suite includes:
 - Engine foundation/status smoke test.
 - Synthetic PSF/PARAM.SFO and executable-header loader test.
 - Host CPU HWCAP profile and conservative-fallback test.
-- ARMv7-A A32 interpreter test for register state, arithmetic/logical operations, condition flags, immediate shifts, PC behavior, B/BL, and safe rejection of unsupported instructions.
+- ARMv7-A A32 interpreter test for state, arithmetic/logical operations, condition flags, shifts, branches, PC behavior, and safe rejection.
+- Runtime profile test for all presets, memory pressure, Android power-save mode, thermal overrides, host capability requirements, and safe fallbacks.
 
 No copyrighted game dump is needed for these tests.
 
@@ -30,6 +31,8 @@ No copyrighted game dump is needed for these tests.
 
 - Android APK build and physical-device launch have not yet been verified.
 - Host tests do not prove Android runtime compatibility on Helio devices.
+- Performance profile outputs are recommendations only until the renderer, cache, frame pacer, and worker pool exist.
+- Automatic profile selection has not been calibrated on real Helio G88, G95/G96, or G99/G100 devices.
 - The A32 interpreter implements only the instruction subset documented in CPU_INTERPRETER.md.
 - Thumb-2, guest data load/store, memory mapping/MMU, CPU modes, exceptions, VFP/NEON, JIT, Vita kernel, GPU, audio, and actual game execution are not implemented.
 - Direct VPK/ZIP and retail PKG import are not implemented.

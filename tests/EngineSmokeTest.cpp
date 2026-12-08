@@ -13,23 +13,19 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    if (info.find("C++20") == std::string_view::npos) {
-        std::cerr << "Engine metadata does not identify the C++ standard.\n";
+    if (info.find("C++20") == std::string_view::npos ||
+        info.find("Stage 3C") == std::string_view::npos) {
+        std::cerr << "Engine metadata must identify C++20 and Stage 3C.\n";
         return EXIT_FAILURE;
     }
 
-    if (status.find("not implemented yet") == std::string_view::npos) {
-        std::cerr << "CPU and game execution must remain clearly marked as not implemented.\n";
+    if (status.find("performance profiles") == std::string_view::npos) {
+        std::cerr << "Engine status must disclose the performance-profile milestone.\n";
         return EXIT_FAILURE;
     }
 
-    if (info.find("Stage 3B") == std::string_view::npos) {
-        std::cerr << "Engine metadata does not identify Stage 3B.\n";
-        return EXIT_FAILURE;
-    }
-
-    if (status.find("Thumb-2") == std::string_view::npos) {
-        std::cerr << "Engine status must disclose that Thumb-2 is not implemented.\n";
+    if (status.find("not implemented or connected yet") == std::string_view::npos) {
+        std::cerr << "Engine status must not claim unavailable runtime systems are connected.\n";
         return EXIT_FAILURE;
     }
 

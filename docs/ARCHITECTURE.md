@@ -1,12 +1,19 @@
-# Architecture — Stage 3B
+# Architecture — Stage 3C
 
 ## Runtime layout
 
     Android Activity (Kotlin)
             |
+            +--> Android system snapshot
+            |       +--> ActivityManager.MemoryInfo
+            |       +--> isLowRamDevice / lowMemory
+            |       +--> PowerManager.isPowerSaveMode
+            |       +--> PowerManager.getCurrentThermalStatus (API 29+)
+            |
             +--> NativeBridge (Java / JNI)
             |       +--> Engine metadata and status
             |       +--> Host CPU capability report
+            |       +--> Runtime profile preview
             |       +--> Bounded game-file inspection
             |
             v
@@ -14,13 +21,9 @@
             |
             +--> core/Engine
             +--> hardware/HostCpuInfo
+            +--> hardware/RuntimeProfile
             +--> loader/GameLoader
             +--> cpu/ArmV7Cpu
-                    +--> 16 guest registers (R0-R15)
-                    +--> CPSR N/Z/C/V and T flag handling
-                    +--> A32 condition evaluation
-                    +--> A32 data-processing / shifter
-                    +--> B / BL control flow
 
 ## Stage 1 — Android and native foundation
 
@@ -38,17 +41,23 @@
 
 - Host process ABI, online logical CPU count, and Linux/Android HWCAP flags are detected independently of the guest CPU.
 - The UI displays supported ARM host features when the operating system reports them.
-- The worker limit is advisory; no thread pool or forced host affinity is created.
+- This stage does not infer big/little CPU clusters from the logical CPU count.
 
 ## Stage 3B — Initial ARMv7-A A32 interpreter slice
 
 - CpuState stores R0-R15 and CPSR. R15 stores the next fetch address internally; supported A32 data-processing instructions read PC as current instruction address + 8.
 - The initial reset mode is a user-mode placeholder for isolated interpreter tests. It is not the Vita boot state and does not implement banked registers.
-- A32 condition codes EQ through AL are evaluated from CPSR N/Z/C/V.
-- The A32 data-processing family is executed for immediate operands and register operands with immediate shifts.
-- Arithmetic carry and signed overflow are calculated separately. Logical flag updates preserve V and use the shifter carry-out.
-- B and BL use a sign-extended 24-bit displacement, PC+8 base, and LR=instruction address+4 for BL.
-- Unrecognized encodings, Thumb state, misaligned PC, and instruction-fetch faults return explicit statuses. Unsupported encodings do not mutate state.
+- A32 condition codes, data-processing operations, immediate shifts, and B/BL are implemented as a limited subset.
+- Thumb-2, guest memory access, CPU mode banking, exceptions, VFP/NEON, and game execution remain unimplemented.
+
+## Stage 3C — Adaptive device performance profiles
+
+- Android gathers total and available system RAM, low-RAM/low-memory flags, power-save mode, and thermal status when supported.
+- Native profile selection combines those signals with the Stage 3A host ABI and online logical CPU count.
+- Presets are Automatic, Compatibility, Balanced, Performance, and Battery Saver.
+- Safety rules can lower a requested profile during low-memory, power-save, or thermal-pressure conditions.
+- The selected preset is saved with Android SharedPreferences.
+- The native result is a configuration preview. It does not create threads or apply renderer settings because those systems are not implemented.
 
 ## Guest CPU and host CPU are different
 
@@ -56,4 +65,4 @@ The PS Vita guest uses an ARMv7-A 32-bit execution model. Supported guest instru
 
 ## Deliberately not implemented
 
-This milestone is not a complete ARMv7-A CPU. Thumb-2, load/store instructions, memory translation, banked registers, privileged modes, SPSR, exception entry/return, interrupts, VFP/NEON, and cycle-accurate timing remain future work. The interpreter is not connected to the Vita loader and cannot boot the game.
+This milestone does not provide complete ARMv7-A emulation, a Vita process, game boot, a Mali renderer, GPU command translation, audio, or a frame scheduler. Render scale, texture-cache budget, frame target, and concurrency are future-runtime recommendations only.

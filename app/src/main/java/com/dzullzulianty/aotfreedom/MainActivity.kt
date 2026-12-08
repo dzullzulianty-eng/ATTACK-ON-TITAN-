@@ -1,16 +1,21 @@
 package com.dzullzulianty.aotfreedom
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.view.Gravity
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
@@ -18,6 +23,8 @@ import java.io.IOException
 
 class MainActivity : Activity() {
     private lateinit var inspectionResultView: TextView
+    private lateinit var performancePresetSpinner: Spinner
+    private lateinit var performanceProfileView: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +40,10 @@ class MainActivity : Activity() {
             .getOrElse { "Host CPU capability probe unavailable. Conservative settings must be used." }
 
         setContentView(createDashboard(engineInfo, engineStatus, hostCpuInfo))
+        val savedPreset = getSharedPreferences(PERFORMANCE_PREFS, MODE_PRIVATE)
+            .getInt(PERFORMANCE_PRESET_KEY, PRESET_AUTOMATIC)
+            .coerceIn(PRESET_AUTOMATIC, PRESET_BATTERY_SAVER)
+        applyPerformanceProfile(savedPreset)
     }
 
     private fun createDashboard(engineInfo: String, engineStatus: String, hostCpuInfo: String): View {
@@ -68,7 +79,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(7), 0, 0)
         })
         hostCpuPanel.addView(label(
-            "Runtime ISA detection only. The Vita CPU interpreter and Mali GPU renderer are separate upcoming stages.",
+            "Runtime ISA detection only. The A32 guest CPU is only partially implemented; the Mali GPU renderer is a separate upcoming stage.",
             11f,
             Color.rgb(160, 180, 200),
             false
@@ -76,6 +87,70 @@ class MainActivity : Activity() {
             setPadding(0, dp(7), 0, 0)
         })
         page.addView(hostCpuPanel, matchWidth().apply { topMargin = dp(10) })
+
+        val performancePanel = panel()
+        performancePanel.addView(label(
+            "STAGE 3C — DEVICE PERFORMANCE PROFILE",
+            11f,
+            Color.rgb(115, 205, 239),
+            true
+        ))
+        performancePanel.addView(label(
+            "Choose a conservative profile for the current RAM, CPU, power-saving, and thermal state.",
+            12.5f,
+            Color.WHITE,
+            false
+        ).apply { setPadding(0, dp(6), 0, dp(6)) })
+
+        val presetLabels = arrayOf(
+            "Automatic",
+            "Compatibility",
+            "Balanced",
+            "Performance",
+            "Battery Saver"
+        )
+        performancePresetSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_item,
+                presetLabels
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            val saved = getSharedPreferences(PERFORMANCE_PREFS, MODE_PRIVATE)
+                .getInt(PERFORMANCE_PRESET_KEY, PRESET_AUTOMATIC)
+                .coerceIn(PRESET_AUTOMATIC, PRESET_BATTERY_SAVER)
+            setSelection(saved)
+        }
+        performancePanel.addView(performancePresetSpinner, matchWidth())
+
+        val applyProfileButton = Button(this).apply {
+            text = "APPLY PERFORMANCE PROFILE"
+            isAllCaps = false
+            setOnClickListener {
+                val selectedPreset = performancePresetSpinner.selectedItemPosition
+                    .coerceIn(PRESET_AUTOMATIC, PRESET_BATTERY_SAVER)
+                getSharedPreferences(PERFORMANCE_PREFS, MODE_PRIVATE)
+                    .edit()
+                    .putInt(PERFORMANCE_PRESET_KEY, selectedPreset)
+                    .apply()
+                applyPerformanceProfile(selectedPreset)
+            }
+        }
+        performancePanel.addView(applyProfileButton, matchWidth())
+
+        performanceProfileView = label(
+            "Reading device capability and system state…",
+            12f,
+            Color.rgb(190, 205, 221),
+            false
+        ).apply { setPadding(0, dp(10), 0, 0) }
+        performancePanel.addView(performanceProfileView, matchWidth())
+        performancePanel.addView(label(
+            "This is a configuration preview. Rendering, frame pacing, texture cache, and parallel workers are not connected to the emulator yet.",
+            11f,
+            Color.rgb(255, 203, 119),
+            false
+        ).apply { setPadding(0, dp(8), 0, 0) })
+        page.addView(performancePanel, matchWidth().apply { topMargin = dp(10) })
 
         val details = panel().apply {
             setPadding(dp(18), dp(14), dp(18), dp(14))
@@ -114,6 +189,43 @@ class MainActivity : Activity() {
         })
 
         return scroll
+    }
+
+    private fun applyPerformanceProfile(requestedPreset: Int) {
+        performanceProfileView.text = "Checking available RAM and Android power/thermal state…"
+
+        val report = runCatching {
+            val activityManager = getSystemService(ACTIVITY_SERVICE) as? ActivityManager
+            val memoryInfo = ActivityManager.MemoryInfo()
+            if (activityManager != null) {
+                activityManager.getMemoryInfo(memoryInfo)
+            }
+
+            val powerManager = getSystemService(POWER_SERVICE) as? PowerManager
+            val totalMemory = if (activityManager != null) memoryInfo.totalMem.coerceAtLeast(0L) else 0L
+            val availableMemory = if (activityManager != null) memoryInfo.availMem.coerceAtLeast(0L) else 0L
+            val lowRamDevice = activityManager?.isLowRamDevice() ?: true
+            val systemLowMemory = if (activityManager != null) memoryInfo.lowMemory else true
+            val powerSaveMode = powerManager?.isPowerSaveMode() ?: false
+            val thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching { powerManager?.getCurrentThermalStatus() ?: -1 }.getOrDefault(-1)
+            } else {
+                -1
+            }
+
+            NativeBridge.nativeBuildPerformanceProfile(
+                requestedPreset,
+                totalMemory,
+                availableMemory,
+                lowRamDevice,
+                systemLowMemory,
+                powerSaveMode,
+                thermalStatus
+            )
+        }.getOrElse { error ->
+            "Performance profile unavailable. Use Compatibility settings.\n${error.message ?: error.javaClass.simpleName}"
+        }
+        performanceProfileView.text = report
     }
 
     private fun openGameFolderPicker() {
@@ -253,6 +365,10 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_GAME_FOLDER = 4102
+        private const val PERFORMANCE_PREFS = "aot_performance_preferences"
+        private const val PERFORMANCE_PRESET_KEY = "selected_performance_preset"
+        private const val PRESET_AUTOMATIC = 0
+        private const val PRESET_BATTERY_SAVER = 4
         private const val MAX_SFO_BYTES = 1024 * 1024
         private const val MIN_SFO_BYTES = 20
         private const val EBOOT_HEADER_BYTES = 32

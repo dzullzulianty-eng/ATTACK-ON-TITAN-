@@ -49,6 +49,18 @@
 - [ ] Add VFP and NEON guest execution
 - [ ] Validate the full interpreter against independent ARM architecture tests
 
+## Stage 3C — Adaptive Helio-class device profiles
+
+- [x] Read current system RAM and Android low-memory signals
+- [x] Read Android power-save mode
+- [x] Read thermal status on API 29+ with unknown fallback on older versions
+- [x] Add Automatic, Compatibility, Balanced, Performance, and Battery Saver presets
+- [x] Add memory, CPU capability, power-save, and thermal safety overrides
+- [x] Save the user's selected preset in Android preferences
+- [x] Add native tests for preset selection and safety fallbacks
+- [ ] Verify automatic profiles and stability on physical Helio G88, G95/G96, and G99/G100 devices
+- [ ] Connect render scale, texture cache, frame pacing, and task concurrency when those runtime systems exist
+
 ## Later stages
 
 4. Vita memory map, MMU, threads, synchronization, and kernel services.
