@@ -8,35 +8,36 @@
 4. Build app > Tasks > build > assembleDebug, or run ./gradlew :app:assembleDebug.
 5. The debug APK is normally produced at app/build/outputs/apk/debug/app-debug.apk.
 
-The Android app currently packages only the arm64-v8a native library. On launch, Stage 3A queries the host process ABI, online CPU count, and ARM HWCAP feature flags when available. The report is diagnostic only; it does not run a Vita CPU core.
+The Android app currently packages only arm64-v8a. Stage 3A probes host CPU capabilities; Stage 3B adds a native guest A32 interpreter component. Neither stage boots the PS Vita game.
 
 ## Host native tests
 
-The root CMake project can be compiled without the Android SDK because it tests the platform-independent metadata and capability-profile logic:
+The root CMake project can be compiled without the Android SDK:
 
     cmake -S . -B build/native-tests -DCMAKE_BUILD_TYPE=Release
     cmake --build build/native-tests --parallel
     ctest --test-dir build/native-tests --output-on-failure
 
-The test suite includes:
-- Engine status/foundation smoke test.
+The native test suite includes:
+- Engine foundation/status smoke test.
 - Synthetic PSF/PARAM.SFO and executable-header loader test.
-- Host CPU profile test covering AArch64 HWCAP bits, ARM32 NEON interpretation, non-ARM hosts, conservative fallback, and worker-limit bounds.
+- Host CPU HWCAP profile and conservative-fallback test.
+- ARMv7-A A32 interpreter test for register state, arithmetic/logical operations, condition flags, immediate shifts, PC behavior, B/BL, and safe rejection of unsupported instructions.
 
 No copyrighted game dump is needed for these tests.
 
 ## Current limitations
 
 - Android APK build and physical-device launch have not yet been verified.
-- Native host tests do not prove that the Android application builds or runs on a Helio phone.
-- Stage 3A does not identify an exact Helio SKU, measure per-core big.LITTLE clusters, pin threads, or benchmark sustained performance.
-- CPU interpretation/JIT, Vita GPU/Mali translation, audio, and game execution are not implemented.
-- Direct VPK/ZIP and retail PKG import are not implemented; extract a VPK before selecting the application folder.
-- The loader checks PARAM.SFO and executable header bytes only. It does not decrypt, authenticate, or execute the game.
+- Host tests do not prove Android runtime compatibility on Helio devices.
+- The A32 interpreter implements only the instruction subset documented in CPU_INTERPRETER.md.
+- Thumb-2, guest data load/store, memory mapping/MMU, CPU modes, exceptions, VFP/NEON, JIT, Vita kernel, GPU, audio, and actual game execution are not implemented.
+- Direct VPK/ZIP and retail PKG import are not implemented.
+- The Stage 2 loader checks metadata and executable header prefixes only; it does not decrypt, authenticate, or execute the game.
 
 ## Troubleshooting
 
-- If Gradle cannot locate the SDK, set ANDROID_HOME or create a local.properties using Android Studio.
+- If Gradle cannot locate the SDK, set ANDROID_HOME or create a local local.properties using Android Studio.
 - If CMake is missing, install SDK side-by-side CMake version 3.22.1.
 - If the NDK version is missing, install 28.2.13676358 via SDK Manager.
 - UnsatisfiedLinkError indicates that the native shared library was not packaged or loaded; verify the Android ABI and CMake build output.

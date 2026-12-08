@@ -5,6 +5,7 @@ add_library(aot_core STATIC
     core/Engine.cpp
     loader/GameLoader.cpp
     hardware/HostCpuInfo.cpp
+    cpu/ArmV7Cpu.cpp
 )
 
 target_include_directories(aot_core
@@ -12,6 +13,7 @@ target_include_directories(aot_core
         ${CMAKE_CURRENT_SOURCE_DIR}/core
         ${CMAKE_CURRENT_SOURCE_DIR}/loader
         ${CMAKE_CURRENT_SOURCE_DIR}/hardware
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpu
 )
 
 target_compile_features(aot_core PUBLIC cxx_std_20)

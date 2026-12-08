@@ -10,8 +10,8 @@ android {
         applicationId = "com.dzullzulianty.aotfreedom"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-stage3a"
+        versionCode = 4
+        versionName = "0.4.0-stage3b"
 
         ndk {
             abiFilters += "arm64-v8a"

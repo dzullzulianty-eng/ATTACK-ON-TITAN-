@@ -9,12 +9,14 @@ add_library(aot_core_host STATIC
     ${AOT_CORE_DIR}/core/Engine.cpp
     ${AOT_CORE_DIR}/loader/GameLoader.cpp
     ${AOT_CORE_DIR}/hardware/HostCpuInfo.cpp
+    ${AOT_CORE_DIR}/cpu/ArmV7Cpu.cpp
 )
 
 target_include_directories(aot_core_host PUBLIC
     ${AOT_CORE_DIR}/core
     ${AOT_CORE_DIR}/loader
     ${AOT_CORE_DIR}/hardware
+    ${AOT_CORE_DIR}/cpu
 )
 target_compile_features(aot_core_host PUBLIC cxx_std_20)
 target_compile_options(aot_core_host PRIVATE -Wall -Wextra -Wpedantic)
@@ -35,4 +37,11 @@ target_link_libraries(aot_host_cpu_info_test PRIVATE aot_core_host)
 
 if(BUILD_TESTING)
     add_test(NAME aot_host_cpu_info_test COMMAND aot_host_cpu_info_test)
+endif()
+
+add_executable(aot_armv7_cpu_test tests/ArmV7InterpreterTest.cpp)
+target_link_libraries(aot_armv7_cpu_test PRIVATE aot_core_host)
+
+if(BUILD_TESTING)
+    add_test(NAME aot_armv7_cpu_test COMMAND aot_armv7_cpu_test)
 endif()

@@ -23,6 +23,16 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    if (info.find("Stage 3B") == std::string_view::npos) {
+        std::cerr << "Engine metadata does not identify Stage 3B.\n";
+        return EXIT_FAILURE;
+    }
+
+    if (status.find("Thumb-2") == std::string_view::npos) {
+        std::cerr << "Engine status must disclose that Thumb-2 is not implemented.\n";
+        return EXIT_FAILURE;
+    }
+
     std::cout << info << '\n' << status << '\n';
     return EXIT_SUCCESS;
 }

@@ -1,11 +1,10 @@
-# Architecture — Stage 3A
+# Architecture — Stage 3B
 
 ## Runtime layout
 
     Android Activity (Kotlin)
             |
             +--> NativeBridge (Java / JNI)
-            |       |
             |       +--> Engine metadata and status
             |       +--> Host CPU capability report
             |       +--> Bounded game-file inspection
@@ -14,22 +13,19 @@
     libaot_engine.so (C++20)
             |
             +--> core/Engine
-            |
             +--> hardware/HostCpuInfo
-            |       +--> process ABI / architecture
-            |       +--> online logical CPU count
-            |       +--> Linux/Android AT_HWCAP flags
-            |       +--> conservative capability report
-            |
             +--> loader/GameLoader
-                    +--> bounded PSF/PARAM.SFO parser
-                    +--> AOT Title ID allowlist
-                    +--> SELF / ARM ELF32 header-prefix recognition
+            +--> cpu/ArmV7Cpu
+                    +--> 16 guest registers (R0-R15)
+                    +--> CPSR N/Z/C/V and T flag handling
+                    +--> A32 condition evaluation
+                    +--> A32 data-processing / shifter
+                    +--> B / BL control flow
 
 ## Stage 1 — Android and native foundation
 
 - Android landscape application, C++20 shared library, JNI boundary, Android CMake build, and host-side CMake tests.
-- The Android SDK/NDK APK build and physical-device launch remain unverified.
+- Android SDK/NDK APK build and physical-device launch remain unverified.
 
 ## Stage 2 — Game metadata inspector
 
@@ -40,19 +36,24 @@
 
 ## Stage 3A — Host CPU capability detection
 
-- The host architecture is determined from the native process ABI at compile time.
-- Online logical CPU count is read from the OS.
-- On Linux/Android ARM processes, getauxval(AT_HWCAP) is used to inspect available ARM instruction features.
-- AArch64 ASIMD, AES, CRC32, and LSE atomic capabilities are reported only when the OS exposes the corresponding flags.
-- A future guest worker limit is calculated as an advisory upper bound of one to four workers. The app does not create those workers in this stage and does not pin threads to presumed big or little CPU cores.
-- The UI displays the probe report through JNI.
+- Host process ABI, online logical CPU count, and Linux/Android HWCAP flags are detected independently of the guest CPU.
+- The UI displays supported ARM host features when the operating system reports them.
+- The worker limit is advisory; no thread pool or forced host affinity is created.
+
+## Stage 3B — Initial ARMv7-A A32 interpreter slice
+
+- CpuState stores R0-R15 and CPSR. R15 stores the next fetch address internally; supported A32 data-processing instructions read PC as current instruction address + 8.
+- The initial reset mode is a user-mode placeholder for isolated interpreter tests. It is not the Vita boot state and does not implement banked registers.
+- A32 condition codes EQ through AL are evaluated from CPSR N/Z/C/V.
+- The A32 data-processing family is executed for immediate operands and register operands with immediate shifts.
+- Arithmetic carry and signed overflow are calculated separately. Logical flag updates preserve V and use the shifter carry-out.
+- B and BL use a sign-extended 24-bit displacement, PC+8 base, and LR=instruction address+4 for BL.
+- Unrecognized encodings, Thumb state, misaligned PC, and instruction-fetch faults return explicit statuses. Unsupported encodings do not mutate state.
 
 ## Guest CPU and host CPU are different
 
-The target Vita processor is the four-core ARM Cortex-A9 generation, which requires a 32-bit ARMv7-A guest execution model. Android Helio devices use a 64-bit ARM host process. The future interpreter must decode and emulate guest instructions; it must never execute Vita ARMv7 code as if it were native host code.
-
-Host NEON/ASIMD is a possible optimization for emulator implementation routines. It does not mean that guest NEON instructions are already emulated.
+The PS Vita guest uses an ARMv7-A 32-bit execution model. Supported guest instructions are decoded and interpreted in C++ on the Android host. Host NEON/ASIMD detection does not implement guest NEON execution.
 
 ## Deliberately not implemented
 
-There is no Vita CPU interpreter/JIT, guest memory map, kernel, sysmodule support, executable loader, GPU command processor, shader translator, audio path, or game execution yet. Mali GPU detection/rendering is kept separate from CPU capability profiling and will be addressed in the graphics stages.
+This milestone is not a complete ARMv7-A CPU. Thumb-2, load/store instructions, memory translation, banked registers, privileged modes, SPSR, exception entry/return, interrupts, VFP/NEON, and cycle-accurate timing remain future work. The interpreter is not connected to the Vita loader and cannot boot the game.
