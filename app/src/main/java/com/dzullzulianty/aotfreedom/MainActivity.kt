@@ -29,11 +29,13 @@ class MainActivity : Activity() {
             .getOrElse { "Native engine could not be loaded" }
         val engineStatus = runCatching { NativeBridge.nativeGetEngineStatus() }
             .getOrElse { "JNI bridge unavailable" }
+        val hostCpuInfo = runCatching { NativeBridge.nativeGetHostCpuInfo() }
+            .getOrElse { "Host CPU capability probe unavailable. Conservative settings must be used." }
 
-        setContentView(createDashboard(engineInfo, engineStatus))
+        setContentView(createDashboard(engineInfo, engineStatus, hostCpuInfo))
     }
 
-    private fun createDashboard(engineInfo: String, engineStatus: String): View {
+    private fun createDashboard(engineInfo: String, engineStatus: String, hostCpuInfo: String): View {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -59,6 +61,21 @@ class MainActivity : Activity() {
         })
         summary.addView(label(engineStatus, 13f, Color.rgb(190, 205, 221), false))
         page.addView(summary, matchWidth())
+
+        val hostCpuPanel = panel()
+        hostCpuPanel.addView(label("STAGE 3A — HOST CPU CAPABILITIES", 11f, Color.rgb(115, 205, 239), true))
+        hostCpuPanel.addView(label(hostCpuInfo, 12.5f, Color.WHITE, false).apply {
+            setPadding(0, dp(7), 0, 0)
+        })
+        hostCpuPanel.addView(label(
+            "Runtime ISA detection only. The Vita CPU interpreter and Mali GPU renderer are separate upcoming stages.",
+            11f,
+            Color.rgb(160, 180, 200),
+            false
+        ).apply {
+            setPadding(0, dp(7), 0, 0)
+        })
+        page.addView(hostCpuPanel, matchWidth().apply { topMargin = dp(10) })
 
         val details = panel().apply {
             setPadding(dp(18), dp(14), dp(18), dp(14))

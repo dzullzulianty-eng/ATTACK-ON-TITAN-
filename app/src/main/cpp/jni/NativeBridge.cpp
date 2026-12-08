@@ -9,6 +9,7 @@
 
 #include "Engine.h"
 #include "GameLoader.h"
+#include "HostCpuInfo.h"
 
 namespace {
 
@@ -58,6 +59,18 @@ Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeGetEngineStatus(
     jclass /* clazz */) {
     const auto status = aot::engine::GetEngineStatus();
     return env->NewStringUTF(status.data());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeGetHostCpuInfo(
+    JNIEnv* env,
+    jclass /* clazz */) {
+    try {
+        const auto info = aot::hardware::DetectHostCpuInfo();
+        return MakeJavaString(env, aot::hardware::FormatHostCpuInfoReport(info));
+    } catch (...) {
+        return env->NewStringUTF("Host CPU profile unavailable. Conservative execution settings must be used.");
+    }
 }
 
 extern "C" JNIEXPORT jstring JNICALL

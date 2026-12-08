@@ -1,37 +1,37 @@
 # AOT Freedom Emulator
 
-A new Android application and native-engine project focused on a single PS Vita game: **Attack on Titan / A.O.T. Wings of Freedom**. The repository starts with an independently written Android + C++20 foundation; it does not bundle Vita3K source code.
+A new Android application and native-engine project focused on one PS Vita title: **Attack on Titan / A.O.T. Wings of Freedom**. The implementation is being developed independently in Kotlin, Java, and C++20; it does not bundle Vita3K source code.
 
-> **Current state: Stage 2 — metadata inspection only.** The app can inspect a user-selected, already extracted game folder. It does not yet boot or emulate the game.
+> **Current state: Stage 3A — host CPU capability detection.** Stage 2 game-folder metadata inspection remains available. The project does not yet boot or emulate the game.
 
 ## Implemented
 
-- Android landscape application (Kotlin / Java).
-- C++20 native library connected through JNI.
-- CMake Android build and host-side native tests.
-- Android Storage Access Framework folder picker.
-- Bounded parser for `sce_sys/param.sfo`.
-- AOT-only regional Title ID allowlist.
-- Recognition of PS Vita SELF (`SCE\0`) and little-endian ARM ELF32 header prefixes.
-- Tests for valid metadata, Title ID filtering, malformed SFO input, and executable headers.
+- Android landscape application and Java JNI bridge.
+- C++20 native engine and Android CMake integration.
+- Bounded parser for sce_sys/param.sfo and PS Vita executable-header prefix recognition.
+- AOT regional Title ID allowlist and Android Storage Access Framework folder selection.
+- Host CPU process-ABI detection, online logical CPU count, and Linux/Android AT_HWCAP feature probing.
+- Runtime reporting for ARM NEON/ASIMD, AES, CRC32, and LSE atomics when the OS reports them.
+- A conservative worker limit for a future four-core Vita guest CPU model; no physical CPU affinity is forced.
+- Synthetic host tests for metadata loading and host CPU capability interpretation.
 
 ## Not implemented yet
 
-- Direct VPK/ZIP or retail PKG archive loading.
-- SELF signature authentication, decryption, or executable section loading.
-- PS Vita CPU, GPU, kernel, audio, or game execution.
-- Android APK/device verification.
+- PS Vita ARMv7-A CPU interpreter, Thumb-2/VFP/NEON guest execution, or ARM64 JIT.
+- Vita memory map, kernel services, module loading, or system APIs.
+- Vita GPU emulation, Mali graphics translation, Vulkan/OpenGL renderer, or audio emulation.
+- SELF authentication/decryption, executable loading, or actual game boot.
+- Direct VPK/ZIP or retail PKG import.
+- Verified Android APK build and physical-device execution.
 
-The folder inspector reads only `sce_sys/param.sfo` and the first 32 bytes of `eboot.bin`. It does not copy or modify the selected game directory. To inspect a VPK, extract it with a file manager and select the extracted application directory which contains `eboot.bin` and `sce_sys/param.sfo`.
+## Hardware target
 
-## Build requirements
+The host target includes Android ARM64 devices across the requested MediaTek Helio G88 through G100 range. Runtime optimizations will be selected from observed CPU capabilities rather than guessed from a marketing model string. Mali GPU capability and rendering are a separate subsystem; Stage 3A does not claim to detect or emulate the Vita GPU.
 
-- JDK 17
-- Android SDK Platform 36
-- Android Gradle Plugin 9.6.0 with Gradle 9.8.2
-- Android NDK `28.2.13676358`
-- CMake `3.22.1` from Android SDK
+The four-core ARMv7-A CPU inside the Vita is the **guest** being emulated. The ARM64 CPU in an Android Helio device is the **host** that will execute the emulator.
 
-Open the repository root in Android Studio and build `app` > `assembleDebug`, or run `./gradlew :app:assembleDebug`. The debug APK output path is `app/build/outputs/apk/debug/app-debug.apk`.
+## Game folder inspection
 
-For architecture, supported game IDs, format handling, and limitations, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/GAME_FORMATS.md`](docs/GAME_FORMATS.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md).
+The inspector reads only sce_sys/param.sfo and the first 32 bytes of eboot.bin. It does not copy or modify the selected game directory. To inspect a VPK, extract it with a file manager and select the extracted application directory containing eboot.bin and sce_sys/param.sfo.
+
+See architecture, host CPU profiling, game formats, and roadmap documentation in the docs folder.

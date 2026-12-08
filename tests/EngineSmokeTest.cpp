@@ -19,7 +19,7 @@ int main() {
     }
 
     if (status.find("not implemented yet") == std::string_view::npos) {
-        std::cerr << "Stage 1 status must not claim game emulation is ready.\n";
+        std::cerr << "CPU and game execution must remain clearly marked as not implemented.\n";
         return EXIT_FAILURE;
     }
 

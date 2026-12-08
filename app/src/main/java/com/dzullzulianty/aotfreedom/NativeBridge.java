@@ -14,6 +14,9 @@ public final class NativeBridge {
 
     public static native String nativeGetEngineStatus();
 
+    /** Returns runtime host CPU ABI, HWCAP features, and a conservative worker limit. */
+    public static native String nativeGetHostCpuInfo();
+
     /**
      * Inspects a bounded PARAM.SFO byte array and the first bytes of eboot.bin.
      * This validates metadata and header prefixes only; it does not authenticate or execute the game.
