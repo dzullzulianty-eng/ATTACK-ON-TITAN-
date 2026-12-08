@@ -58,8 +58,21 @@
 - [x] Add memory, CPU capability, power-save, and thermal safety overrides
 - [x] Save the user's selected preset in Android preferences
 - [x] Add native tests for preset selection and safety fallbacks
-- [ ] Verify automatic profiles and stability on physical Helio G88, G95/G96, and G99/G100 devices
+- [ ] Verify automatic profiles and stability on physical Helio G88, G95/G96, and G99/G100
 - [ ] Connect render scale, texture cache, frame pacing, and task concurrency when those runtime systems exist
+
+## Stage 3D — Best-effort host CPU topology
+
+- [x] Parse the bounded online CPU list from Linux/Android sysfs
+- [x] Read per-core cpu_capacity without assuming fixed CPU numbering
+- [x] Read optional cluster_id topology attributes
+- [x] Classify high/lower relative capacity only when all online CPU capacity values are present
+- [x] Add conservative fallback for missing, partial, malformed, or inaccessible sysfs data
+- [x] Add a topology-aware advisory CPU-intensive worker ceiling without changing CPU affinity
+- [x] Display CPU capacity and cluster diagnostics in the Android dashboard
+- [x] Add synthetic tests for parser, capacity groups, cluster IDs, and fallback
+- [ ] Verify sysfs visibility and topology output on physical Helio G88, G95/G96, and G99/G100 devices
+- [ ] Calibrate worker concurrency from sustained workloads and frame-time measurements
 
 ## Later stages
 
@@ -68,7 +81,7 @@
 6. Vita GPU command processing and Android Mali renderer integration.
 7. Audio and input paths.
 8. Game-specific compatibility and diagnostics.
-9. Android UX, configuration, save-data handling, and sustained-performance profiling.
+9. Android UX, save-data handling, sustained-performance profiling, and thermal adaptation.
 10. End-to-end testing and release packaging.
 
 This roadmap tracks infrastructure milestones. A game-specific compatibility target cannot bypass the actual instructions and platform APIs required by the game.

@@ -38,15 +38,22 @@ class MainActivity : Activity() {
             .getOrElse { "JNI bridge unavailable" }
         val hostCpuInfo = runCatching { NativeBridge.nativeGetHostCpuInfo() }
             .getOrElse { "Host CPU capability probe unavailable. Conservative settings must be used." }
+        val hostCpuTopology = runCatching { NativeBridge.nativeGetHostCpuTopology() }
+            .getOrElse { "CPU topology unavailable. Core classes remain unknown and no affinity changes are applied." }
 
-        setContentView(createDashboard(engineInfo, engineStatus, hostCpuInfo))
+        setContentView(createDashboard(engineInfo, engineStatus, hostCpuInfo, hostCpuTopology))
         val savedPreset = getSharedPreferences(PERFORMANCE_PREFS, MODE_PRIVATE)
             .getInt(PERFORMANCE_PRESET_KEY, PRESET_AUTOMATIC)
             .coerceIn(PRESET_AUTOMATIC, PRESET_BATTERY_SAVER)
         applyPerformanceProfile(savedPreset)
     }
 
-    private fun createDashboard(engineInfo: String, engineStatus: String, hostCpuInfo: String): View {
+    private fun createDashboard(
+        engineInfo: String,
+        engineStatus: String,
+        hostCpuInfo: String,
+        hostCpuTopology: String
+    ): View {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -88,15 +95,28 @@ class MainActivity : Activity() {
         })
         page.addView(hostCpuPanel, matchWidth().apply { topMargin = dp(10) })
 
+        val topologyPanel = panel()
+        topologyPanel.addView(label("STAGE 3D — CPU TOPOLOGY", 11f, Color.rgb(115, 205, 239), true))
+        topologyPanel.addView(label(hostCpuTopology, 12.5f, Color.WHITE, false).apply {
+            setPadding(0, dp(7), 0, 0)
+        })
+        topologyPanel.addView(label(
+            "Reads kernel-reported per-core capacity and cluster IDs when exposed. This does not identify an exact CPU model or change CPU affinity.",
+            11f,
+            Color.rgb(160, 180, 200),
+            false
+        ).apply { setPadding(0, dp(7), 0, 0) })
+        page.addView(topologyPanel, matchWidth().apply { topMargin = dp(10) })
+
         val performancePanel = panel()
         performancePanel.addView(label(
-            "STAGE 3C — DEVICE PERFORMANCE PROFILE",
+            "STAGE 3C–3D — ADAPTIVE PERFORMANCE PROFILE",
             11f,
             Color.rgb(115, 205, 239),
             true
         ))
         performancePanel.addView(label(
-            "Choose a conservative profile for the current RAM, CPU, power-saving, and thermal state.",
+            "Choose a conservative profile using RAM, power, thermal state, and kernel-reported CPU capacity when available.",
             12.5f,
             Color.WHITE,
             false

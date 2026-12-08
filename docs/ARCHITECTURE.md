@@ -1,4 +1,4 @@
-# Architecture — Stage 3C
+# Architecture — Stage 3D
 
 ## Runtime layout
 
@@ -13,6 +13,7 @@
             +--> NativeBridge (Java / JNI)
             |       +--> Engine metadata and status
             |       +--> Host CPU capability report
+            |       +--> Host CPU topology report
             |       +--> Runtime profile preview
             |       +--> Bounded game-file inspection
             |
@@ -21,6 +22,7 @@
             |
             +--> core/Engine
             +--> hardware/HostCpuInfo
+            +--> hardware/HostCpuTopology
             +--> hardware/RuntimeProfile
             +--> loader/GameLoader
             +--> cpu/ArmV7Cpu
@@ -59,10 +61,19 @@
 - The selected preset is saved with Android SharedPreferences.
 - The native result is a configuration preview. It does not create threads or apply renderer settings because those systems are not implemented.
 
+## Stage 3D — Best-effort host CPU topology
+
+- Read the online CPU list from sysfs and validate the bounded Linux cpulist format.
+- Read per-core cpu_capacity when the kernel exposes it; classify capacity groups only if every online CPU has a valid value.
+- Read topology/cluster_id as optional diagnostic information; report it only when complete.
+- Use complete capacity data to cap the proposed CPU-intensive worker ceiling to the high-capacity group size.
+- On unavailable or partial sysfs data, report unknown and keep the Stage 3C fallback profile. No CPU affinity is changed and no exact SoC/core model is inferred.
+- Synthetic host tests cover CPU-list parsing, heterogeneous/homogeneous capacity, cluster reporting, incomplete data, and profile fallback.
+
 ## Guest CPU and host CPU are different
 
 The PS Vita guest uses an ARMv7-A 32-bit execution model. Supported guest instructions are decoded and interpreted in C++ on the Android host. Host NEON/ASIMD detection does not implement guest NEON execution.
 
 ## Deliberately not implemented
 
-This milestone does not provide complete ARMv7-A emulation, a Vita process, game boot, a Mali renderer, GPU command translation, audio, or a frame scheduler. Render scale, texture-cache budget, frame target, and concurrency are future-runtime recommendations only.
+This milestone does not provide complete ARMv7-A emulation, a Vita process, game boot, a Mali renderer, GPU command translation, audio, or a frame scheduler. Render scale, texture-cache budget, frame target, background concurrency, and CPU-intensive worker ceiling are future-runtime recommendations only. Android APK build and validation on physical Helio devices also remain outstanding.

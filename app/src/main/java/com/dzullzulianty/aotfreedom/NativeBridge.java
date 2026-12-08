@@ -17,8 +17,11 @@ public final class NativeBridge {
     /** Returns runtime host CPU ABI, HWCAP features, and a conservative worker limit. */
     public static native String nativeGetHostCpuInfo();
 
+    /** Returns best-effort per-core capacity and kernel cluster topology diagnostics. */
+    public static native String nativeGetHostCpuTopology();
+
     /**
-     * Builds an adaptive tuning preview from Android memory, power, and thermal signals.
+     * Builds an adaptive tuning preview from Android memory, power, thermal, and host-topology signals.
      * The returned values are recommendations; runtime rendering/worker systems are not connected yet.
      */
     public static native String nativeBuildPerformanceProfile(

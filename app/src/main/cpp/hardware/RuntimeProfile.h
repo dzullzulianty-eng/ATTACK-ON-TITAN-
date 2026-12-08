@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HostCpuInfo.h"
+#include "HostCpuTopology.h"
 
 #include <cstdint>
 #include <string>
@@ -17,6 +18,7 @@ enum class PerformancePreset : std::uint8_t {
 
 struct RuntimeEnvironment final {
     HostCpuInfo cpu{};
+    HostCpuTopology topology{};
     std::uint64_t total_memory_bytes{0U};
     std::uint64_t available_memory_bytes{0U};
     bool low_ram_device{false};
@@ -38,6 +40,7 @@ struct RuntimePerformanceProfile final {
     std::uint32_t render_scale_percent{50U};
     std::uint32_t texture_cache_budget_mib{64U};
     std::uint32_t advisory_background_worker_limit{1U};
+    std::uint32_t advisory_cpu_intensive_worker_limit{1U};
     std::uint32_t target_frame_rate{30U};
     bool dynamic_resolution{false};
     bool thermal_safety_override{false};

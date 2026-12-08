@@ -5,6 +5,7 @@ add_library(aot_core STATIC
     core/Engine.cpp
     loader/GameLoader.cpp
     hardware/HostCpuInfo.cpp
+    hardware/HostCpuTopology.cpp
     hardware/RuntimeProfile.cpp
     cpu/ArmV7Cpu.cpp
 )

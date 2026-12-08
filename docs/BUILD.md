@@ -8,7 +8,7 @@
 4. Build app > Tasks > build > assembleDebug, or run ./gradlew :app:assembleDebug.
 5. The debug APK is normally produced at app/build/outputs/apk/debug/app-debug.apk.
 
-The Android app currently packages only arm64-v8a. Stage 3C reads Android memory and power/thermal signals to calculate a profile preview. The preview does not yet apply runtime graphics or CPU scheduling settings.
+The Android app currently packages only arm64-v8a. Stage 3C reads Android memory and power/thermal signals; Stage 3D optionally reads per-core capacity and cluster topology from sysfs. These results are diagnostic/advisory and do not yet apply runtime graphics or CPU scheduling settings.
 
 ## Host native tests
 
@@ -24,6 +24,7 @@ The native test suite includes:
 - Host CPU HWCAP profile and conservative-fallback test.
 - ARMv7-A A32 interpreter test for state, arithmetic/logical operations, condition flags, shifts, branches, PC behavior, and safe rejection.
 - Runtime profile test for all presets, memory pressure, Android power-save mode, thermal overrides, host capability requirements, and safe fallbacks.
+- Host CPU topology test for Linux cpulist parsing, capacity groups, optional cluster IDs, incomplete sysfs data, and advisory worker limits.
 
 No copyrighted game dump is needed for these tests.
 
@@ -31,6 +32,7 @@ No copyrighted game dump is needed for these tests.
 
 - Android APK build and physical-device launch have not yet been verified.
 - Host tests do not prove Android runtime compatibility on Helio devices.
+- The Android kernel may hide cpu_capacity or cluster_id; the app reports unknown topology in that case and keeps safe preset behavior.
 - Performance profile outputs are recommendations only until the renderer, cache, frame pacer, and worker pool exist.
 - Automatic profile selection has not been calibrated on real Helio G88, G95/G96, or G99/G100 devices.
 - The A32 interpreter implements only the instruction subset documented in CPU_INTERPRETER.md.

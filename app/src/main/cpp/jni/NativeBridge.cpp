@@ -3,13 +3,13 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
-#include <span>
 #include <string>
 #include <vector>
 
 #include "Engine.h"
 #include "GameLoader.h"
 #include "HostCpuInfo.h"
+#include "HostCpuTopology.h"
 #include "RuntimeProfile.h"
 
 namespace {
@@ -75,6 +75,18 @@ Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeGetHostCpuInfo(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeGetHostCpuTopology(
+    JNIEnv* env,
+    jclass /* clazz */) {
+    try {
+        const auto topology = aot::hardware::DetectHostCpuTopology();
+        return MakeJavaString(env, aot::hardware::FormatHostCpuTopologyReport(topology));
+    } catch (...) {
+        return env->NewStringUTF("CPU topology probe failed. Core classes remain unknown and no affinity changes are applied.");
+    }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeBuildPerformanceProfile(
     JNIEnv* env,
     jclass /* clazz */,
@@ -88,6 +100,7 @@ Java_com_dzullzulianty_aotfreedom_NativeBridge_nativeBuildPerformanceProfile(
     try {
         aot::hardware::RuntimeEnvironment environment{};
         environment.cpu = aot::hardware::DetectHostCpuInfo();
+        environment.topology = aot::hardware::DetectHostCpuTopology();
         environment.total_memory_bytes = total_memory_bytes > 0
             ? static_cast<std::uint64_t>(total_memory_bytes) : 0U;
         environment.available_memory_bytes = available_memory_bytes > 0

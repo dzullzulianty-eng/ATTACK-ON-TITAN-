@@ -14,13 +14,13 @@ int main() {
     }
 
     if (info.find("C++20") == std::string_view::npos ||
-        info.find("Stage 3C") == std::string_view::npos) {
-        std::cerr << "Engine metadata must identify C++20 and Stage 3C.\n";
+        info.find("Stage 3D") == std::string_view::npos) {
+        std::cerr << "Engine metadata must identify C++20 and Stage 3D.\n";
         return EXIT_FAILURE;
     }
 
-    if (status.find("performance profiles") == std::string_view::npos) {
-        std::cerr << "Engine status must disclose the performance-profile milestone.\n";
+    if (status.find("CPU topology") == std::string_view::npos) {
+        std::cerr << "Engine status must disclose the host CPU topology milestone.\n";
         return EXIT_FAILURE;
     }
 

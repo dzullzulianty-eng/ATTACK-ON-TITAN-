@@ -9,6 +9,7 @@ add_library(aot_core_host STATIC
     ${AOT_CORE_DIR}/core/Engine.cpp
     ${AOT_CORE_DIR}/loader/GameLoader.cpp
     ${AOT_CORE_DIR}/hardware/HostCpuInfo.cpp
+    ${AOT_CORE_DIR}/hardware/HostCpuTopology.cpp
     ${AOT_CORE_DIR}/hardware/RuntimeProfile.cpp
     ${AOT_CORE_DIR}/cpu/ArmV7Cpu.cpp
 )
@@ -28,28 +29,23 @@ target_link_libraries(aot_engine_smoke_test PRIVATE aot_core_host)
 add_executable(aot_game_loader_smoke_test tests/GameLoaderSmokeTest.cpp)
 target_link_libraries(aot_game_loader_smoke_test PRIVATE aot_core_host)
 
-if(BUILD_TESTING)
-    add_test(NAME aot_engine_smoke_test COMMAND aot_engine_smoke_test)
-    add_test(NAME aot_game_loader_smoke_test COMMAND aot_game_loader_smoke_test)
-endif()
-
 add_executable(aot_host_cpu_info_test tests/HostCpuInfoTest.cpp)
 target_link_libraries(aot_host_cpu_info_test PRIVATE aot_core_host)
-
-if(BUILD_TESTING)
-    add_test(NAME aot_host_cpu_info_test COMMAND aot_host_cpu_info_test)
-endif()
 
 add_executable(aot_armv7_cpu_test tests/ArmV7InterpreterTest.cpp)
 target_link_libraries(aot_armv7_cpu_test PRIVATE aot_core_host)
 
-if(BUILD_TESTING)
-    add_test(NAME aot_armv7_cpu_test COMMAND aot_armv7_cpu_test)
-endif()
-
 add_executable(aot_runtime_profile_test tests/RuntimeProfileTest.cpp)
 target_link_libraries(aot_runtime_profile_test PRIVATE aot_core_host)
 
+add_executable(aot_host_cpu_topology_test tests/HostCpuTopologyTest.cpp)
+target_link_libraries(aot_host_cpu_topology_test PRIVATE aot_core_host)
+
 if(BUILD_TESTING)
+    add_test(NAME aot_engine_smoke_test COMMAND aot_engine_smoke_test)
+    add_test(NAME aot_game_loader_smoke_test COMMAND aot_game_loader_smoke_test)
+    add_test(NAME aot_host_cpu_info_test COMMAND aot_host_cpu_info_test)
+    add_test(NAME aot_armv7_cpu_test COMMAND aot_armv7_cpu_test)
     add_test(NAME aot_runtime_profile_test COMMAND aot_runtime_profile_test)
+    add_test(NAME aot_host_cpu_topology_test COMMAND aot_host_cpu_topology_test)
 endif()

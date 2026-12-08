@@ -22,7 +22,6 @@ constexpr std::uint32_t kMinimumPerformanceCores = 8U;
 }
 
 [[nodiscard]] bool IsSevereThermalState(const std::int32_t status) noexcept {
-    // Android API 29+ constants: SEVERE=3, CRITICAL=4, EMERGENCY=5, SHUTDOWN=6.
     return status >= 3;
 }
 
@@ -65,6 +64,7 @@ constexpr std::uint32_t kMinimumPerformanceCores = 8U;
             profile.render_scale_percent = 50U;
             profile.texture_cache_budget_mib = 64U;
             profile.advisory_background_worker_limit = 1U;
+            profile.advisory_cpu_intensive_worker_limit = 1U;
             profile.target_frame_rate = 30U;
             profile.dynamic_resolution = false;
             break;
@@ -73,6 +73,7 @@ constexpr std::uint32_t kMinimumPerformanceCores = 8U;
             profile.render_scale_percent = 75U;
             profile.texture_cache_budget_mib = 128U;
             profile.advisory_background_worker_limit = 2U;
+            profile.advisory_cpu_intensive_worker_limit = 2U;
             profile.target_frame_rate = 30U;
             profile.dynamic_resolution = true;
             break;
@@ -81,6 +82,7 @@ constexpr std::uint32_t kMinimumPerformanceCores = 8U;
             profile.render_scale_percent = 100U;
             profile.texture_cache_budget_mib = 192U;
             profile.advisory_background_worker_limit = 3U;
+            profile.advisory_cpu_intensive_worker_limit = 3U;
             profile.target_frame_rate = 30U;
             profile.dynamic_resolution = true;
             break;
@@ -89,6 +91,7 @@ constexpr std::uint32_t kMinimumPerformanceCores = 8U;
             profile.render_scale_percent = 50U;
             profile.texture_cache_budget_mib = 64U;
             profile.advisory_background_worker_limit = 1U;
+            profile.advisory_cpu_intensive_worker_limit = 1U;
             profile.target_frame_rate = 20U;
             profile.dynamic_resolution = false;
             break;
@@ -99,6 +102,7 @@ constexpr std::uint32_t kMinimumPerformanceCores = 8U;
             profile.render_scale_percent = 50U;
             profile.texture_cache_budget_mib = 64U;
             profile.advisory_background_worker_limit = 1U;
+            profile.advisory_cpu_intensive_worker_limit = 1U;
             profile.target_frame_rate = 30U;
             profile.dynamic_resolution = false;
             break;
@@ -217,6 +221,12 @@ RuntimePerformanceProfile BuildRuntimePerformanceProfile(
     }
 
     RuntimePerformanceProfile profile = MakeBaseProfile(requested, effective);
+    if (environment.topology.capacity_data_complete &&
+        environment.topology.high_capacity_logical_cpu_count > 0U) {
+        profile.advisory_cpu_intensive_worker_limit = std::min(
+            profile.advisory_cpu_intensive_worker_limit,
+            environment.topology.high_capacity_logical_cpu_count);
+    }
     profile.thermal_safety_override = thermal_override;
     profile.memory_safety_override = memory_override;
     profile.reason = std::move(reason);
@@ -231,6 +241,11 @@ std::string FormatRuntimePerformanceProfile(
            << "\nEffective: " << GetPerformancePresetName(profile.effective)
            << "\nHost architecture: " << GetHostArchitectureName(environment.cpu.architecture)
            << "\nOnline logical CPUs: " << environment.cpu.online_logical_cpu_count
+           << "\nCPU capacity data: " << (environment.topology.capacity_data_complete ? "complete" : "unavailable or partial")
+           << "\nHigh-capacity logical CPUs: " << environment.topology.high_capacity_logical_cpu_count
+           << "\nLower-capacity logical CPUs: " << environment.topology.lower_capacity_logical_cpu_count
+           << "\nKernel CPU clusters: " << (environment.topology.cluster_data_complete
+                ? std::to_string(environment.topology.cluster_count) : "not fully exposed")
            << "\nSystem RAM: " << ToMiB(environment.total_memory_bytes) << " MiB"
            << "\nAvailable RAM: " << ToMiB(NormalizeAvailableMemory(environment)) << " MiB"
            << "\nLow-RAM device: " << (environment.low_ram_device ? "yes" : "no")
@@ -240,6 +255,7 @@ std::string FormatRuntimePerformanceProfile(
            << "\nPlanned render scale: " << profile.render_scale_percent << "%"
            << "\nPlanned texture-cache budget: " << profile.texture_cache_budget_mib << " MiB"
            << "\nAdvisory background concurrency: " << profile.advisory_background_worker_limit
+           << "\nAdvisory CPU-intensive worker ceiling: " << profile.advisory_cpu_intensive_worker_limit
            << "\nPlanned frame target: " << profile.target_frame_rate << " FPS"
            << "\nDynamic resolution: " << (profile.dynamic_resolution ? "enabled" : "disabled")
            << "\nReason: " << profile.reason
